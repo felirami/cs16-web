@@ -2001,14 +2001,23 @@ export class GameUI {
       return;
     }
     if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') {
-      // Only the card that actually holds focus may be purchased here; a hovered
-      // card keeps the pointer intel but must never swallow Enter for the Close
-      // button or a quick-buy chip.
+      // Keyboard activation stays inside the grid: Close and the quick-buy chips
+      // keep their native behaviour. While a card does hold focus, the purchase
+      // follows the highlighted card (the one the detail panel describes), which
+      // pointer hover can move independently of DOM focus.
       const active = document.activeElement;
       if (!active || !active.classList || !active.classList.contains('buy-card')) return;
+      const card = this._highlightedBuyCard() || active;
       e.preventDefault();
-      this._activateBuyCard(active);
+      if (card !== active) card.focus({ preventScroll: true });
+      this._activateBuyCard(card);
     }
+  }
+
+  _highlightedBuyCard() {
+    const grid = this._q('buy-grid');
+    if (!grid || !this.state.buyHoverId) return null;
+    return grid.querySelector(`.buy-card[data-item-id="${this._cssEscape(String(this.state.buyHoverId))}"]`);
   }
 
   _buyColumns(cards) {
