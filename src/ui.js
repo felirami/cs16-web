@@ -711,6 +711,13 @@ export class GameUI {
       const item = this._findBuyItem(chip.dataset.itemId);
       if (!item) return;
       this.state.buyHoverId = String(item.id);
+      this._setBuyHighlightCard(this.state.buyHoverId);
+      this._renderBuyDetail();
+    });
+    this._on(quickChips, 'pointerleave', () => {
+      if (!this.state.buyOpen) return;
+      this.state.buyHoverId = null;
+      this._setBuyHighlightCard(null);
       this._renderBuyDetail();
     });
 
@@ -1875,7 +1882,9 @@ export class GameUI {
     const wrap = this._q('buy-grid-wrap');
     const prevScroll = wrap ? wrap.scrollTop : 0;
     const prevActive = typeof document !== 'undefined' ? document.activeElement : null;
-    const restoreCardFocus = !!(prevActive && prevActive.classList && prevActive.classList.contains('buy-card'));
+    const prevCardId = prevActive && prevActive.classList && prevActive.classList.contains('buy-card')
+      ? prevActive.dataset.itemId
+      : null;
     const catChanged = this._renderedBuyCategory !== active;
     if (grid) {
       const items = data.items.filter((it) => this._itemCategory(it) === active);
@@ -1895,11 +1904,13 @@ export class GameUI {
     const focusedCard = this.state.buyHoverId && grid
       ? grid.querySelector(`.buy-card[data-item-id="${this._cssEscape(String(this.state.buyHoverId))}"]`)
       : null;
-    if (focusedCard) {
-      focusedCard.classList.add('is-focused');
-      // Cards are rebuilt on every purchase (and on every price refresh), so put
-      // focus back where the keyboard player left it.
-      if (restoreCardFocus) focusedCard.focus({ preventScroll: true });
+    if (focusedCard) focusedCard.classList.add('is-focused');
+    // Cards are rebuilt on every purchase (and on every price refresh), so put
+    // keyboard focus back on the card it was on, even when the pointer had moved
+    // the highlight elsewhere in the meantime.
+    if (prevCardId && grid) {
+      const restore = grid.querySelector(`.buy-card[data-item-id="${this._cssEscape(String(prevCardId))}"]`);
+      if (restore) restore.focus({ preventScroll: true });
     }
 
     this._renderBuyDetail();
@@ -2059,15 +2070,24 @@ export class GameUI {
   }
 
   _setBuyFocus(card) {
-    const grid = this._q('buy-grid');
-    if (!grid) return;
     const nextId = card && card.dataset ? card.dataset.itemId : null;
     if (nextId === this.state.buyHoverId) return;
     this.state.buyHoverId = nextId == null ? null : String(nextId);
-    const focused = grid.querySelectorAll('.buy-card.is-focused');
-    focused.forEach((c) => c.classList.remove('is-focused'));
-    if (card) card.classList.add('is-focused');
+    this._setBuyHighlightCard(this.state.buyHoverId);
     this._renderBuyDetail();
+  }
+
+  /** Move the amber row highlight; the highlight, the dossier and the Enter
+      target all derive from `buyHoverId`, so they can never disagree. */
+  _setBuyHighlightCard(id) {
+    const grid = this._q('buy-grid');
+    if (!grid) return null;
+    const card = id == null
+      ? null
+      : grid.querySelector(`.buy-card[data-item-id="${this._cssEscape(String(id))}"]`);
+    grid.querySelectorAll('.buy-card.is-focused').forEach((c) => c.classList.remove('is-focused'));
+    if (card) card.classList.add('is-focused');
+    return card;
   }
 
   _onBuyCardClick(e) {
