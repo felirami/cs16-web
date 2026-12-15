@@ -1874,6 +1874,8 @@ export class GameUI {
     const grid = this._q('buy-grid');
     const wrap = this._q('buy-grid-wrap');
     const prevScroll = wrap ? wrap.scrollTop : 0;
+    const prevActive = typeof document !== 'undefined' ? document.activeElement : null;
+    const restoreCardFocus = !!(prevActive && prevActive.classList && prevActive.classList.contains('buy-card'));
     const catChanged = this._renderedBuyCategory !== active;
     if (grid) {
       const items = data.items.filter((it) => this._itemCategory(it) === active);
@@ -1893,7 +1895,12 @@ export class GameUI {
     const focusedCard = this.state.buyHoverId && grid
       ? grid.querySelector(`.buy-card[data-item-id="${this._cssEscape(String(this.state.buyHoverId))}"]`)
       : null;
-    if (focusedCard) focusedCard.classList.add('is-focused');
+    if (focusedCard) {
+      focusedCard.classList.add('is-focused');
+      // Cards are rebuilt on every purchase (and on every price refresh), so put
+      // focus back where the keyboard player left it.
+      if (restoreCardFocus) focusedCard.focus({ preventScroll: true });
+    }
 
     this._renderBuyDetail();
     this._renderBuyQuick();
@@ -1994,17 +2001,14 @@ export class GameUI {
       return;
     }
     if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') {
-      const card = this._focusedBuyCard();
-      if (!card) return;
+      // Only the card that actually holds focus may be purchased here; a hovered
+      // card keeps the pointer intel but must never swallow Enter for the Close
+      // button or a quick-buy chip.
+      const active = document.activeElement;
+      if (!active || !active.classList || !active.classList.contains('buy-card')) return;
       e.preventDefault();
-      this._activateBuyCard(card);
+      this._activateBuyCard(active);
     }
-  }
-
-  _focusedBuyCard() {
-    const grid = this._q('buy-grid');
-    if (!grid || !this.state.buyHoverId) return null;
-    return grid.querySelector(`.buy-card[data-item-id="${this._cssEscape(String(this.state.buyHoverId))}"]`);
   }
 
   _buyColumns(cards) {
@@ -2146,7 +2150,10 @@ export class GameUI {
     const owned = data.items.filter((it) => this._isOwned(it, data));
     const primary = owned.find((it) => this._quickGroup(it) === 'primary');
     const secondary = owned.find((it) => this._quickGroup(it) === 'sidearm');
-    const grenades = owned.filter((it) => this._quickGroup(it) === 'utility').map((it) => this._itemName(it));
+    const grenadeLabels = { hegrenade: 'HE', flashbang: 'FLASH', smokegrenade: 'SMOKE' };
+    const grenades = owned
+      .filter((it) => this._quickGroup(it) === 'utility')
+      .map((it) => grenadeLabels[String(it.id).toLowerCase()] || this._itemName(it));
     const armorText = data.armor >= 100
       ? (data.helmet ? 'KEVLAR + HELMET' : 'KEVLAR')
       : data.armor > 0 ? `KEVLAR ${data.armor}%` : 'NONE';
@@ -2157,7 +2164,7 @@ export class GameUI {
         ${slot('PRIMARY', primary ? this._itemName(primary) : '')}
         ${slot('SECONDARY', secondary ? this._itemName(secondary) : '')}
         ${slot('ARMOR', data.armor > 0 ? armorText : '')}
-        ${slot('UTILITY', grenades.length ? grenades.slice(0, 2).join(' · ') : '')}
+        ${slot('UTILITY', grenades.join(' · '))}
       </div>
     `;
   }
