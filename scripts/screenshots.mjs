@@ -119,14 +119,31 @@ async function main() {
     if (msg.type() === 'error') pageErrors.push(msg.text());
   });
 
+  // Seed the page's randomness (bot names, round plans, weapon idle sway) so two runs of
+  // this script against the same build produce the same images.
+  await page.addInitScript(() => {
+    let seed = 0x9e3779b9;
+    Math.random = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  });
+
   console.log(`\nLoading ${url} ...`);
   await page.goto(url, { waitUntil: 'load', timeout: 120000 });
   await page.waitForFunction(() => !!window.__cs16, null, { timeout: 90000 });
 
   console.log('\nWriting screenshots:');
+  // Freeze the loop and rewind to a known state: the real-time frames that run between load
+  // and this point advance the menu camera and particles by a machine-dependent amount.
   await page.evaluate(() => {
-    window.__cs16.setRenderLoopPaused(true);
-    window.__cs16.stepSim(1.2, 1 / 30);
+    const c = window.__cs16;
+    c.setRenderLoopPaused(true);
+    c.game.toMenu();
+    c.game.time = 0;
+    c.stepSim(1.2, 1 / 30);
   });
   await capture(page, 'menu');
 
@@ -189,8 +206,11 @@ async function main() {
   await capture(page, 'buy');
   await page.evaluate(() => {
     const c = window.__cs16;
-    c.game.closeBuy();
+    // game.closeBuy() leaves paused set (only the UI path resumes), so resume explicitly.
+    c.closeBuyFlow();
+    c.forcePlay();
     c.stepSim(0.3, 1 / 30);
+    if (c.game.paused) throw new Error('game still paused after closing the buy menu');
   });
 
   await page.evaluate(() => {
@@ -202,6 +222,7 @@ async function main() {
   await page.keyboard.down('Tab');
   await page.evaluate(() => {
     window.__cs16.stepSim(0.3, 1 / 30);
+    if (document.getElementById('scoreboard').hidden) throw new Error('scoreboard did not open');
   });
   await capture(page, 'scoreboard');
   await page.keyboard.up('Tab');
@@ -213,6 +234,7 @@ async function main() {
     g.score.CT = 5;
     g._endMatch();
     window.__cs16.stepSim(0.3, 1 / 30);
+    if (document.getElementById('end-screen').hidden) throw new Error('end screen did not open');
   });
   await capture(page, 'end');
 
