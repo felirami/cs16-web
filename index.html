@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0a0b0d" />
+  <meta name="description" content="CS 1.6 // WEB — an original, fan-made browser tactical FPS tribute on de_dust2 built with Three.js. Unofficial fan-made tribute · Not affiliated with Valve." />
+  <title>CS 1.6 // WEB — de_dust2 · Fan-made Three.js tribute</title>
+  <link rel="stylesheet" href="/src/styles.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%230b0c0f'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23d9b36c' stroke-width='2'/%3E%3Cpath d='M16 4v7M16 21v7M4 16h7M21 16h7' stroke='%23d9b36c' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%23e5543c'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <!-- ============================================================
+       WebGL game surface (owned by the lead's renderer)
+       ============================================================ -->
+  <canvas id="game-canvas" aria-hidden="true"></canvas>
+
+  <!-- ============================================================
+       Inline SVG icon sprite (original, hand-drawn, no network)
+       ============================================================ -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-target" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="7.6" fill="none" stroke="currentColor" stroke-width="1.5" />
+      <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+      <path d="M12 1.6v5.2M12 17.2v5.2M1.6 12h5.2M17.2 12h5.2" fill="none" stroke="currentColor" stroke-width="1.5" />
+    </symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24">
+      <path d="M4 12h14M12 5.5l6.5 6.5L12 18.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" />
+    </symbol>
+    <symbol id="i-chevrons" viewBox="0 0 24 24">
+      <path d="M4 5l7 7-7 7M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" />
+    </symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24">
+      <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="currentColor" />
+    </symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24">
+      <path d="M12 2.4l8.2 3v6.2c0 5.1-3.4 8.6-8.2 10-4.8-1.4-8.2-4.9-8.2-10V5.4z" fill="none" stroke="currentColor" stroke-width="1.7" />
+      <path d="M12 6.3l4.6 1.7v4.1c0 3.1-1.9 5.3-4.6 6.3-2.7-1-4.6-3.2-4.6-6.3V8z" fill="currentColor" opacity=".38" />
+    </symbol>
+    <symbol id="i-helmet" viewBox="0 0 24 24">
+      <path d="M4 14.4a8 8 0 0 1 16 0v.9H4z" fill="currentColor" />
+      <path d="M2.8 17.4h18.4V20H2.8z" fill="currentColor" opacity=".58" />
+      <path d="M7.2 11.6h9.6" fill="none" stroke="currentColor" stroke-width="1.4" opacity=".7" />
+    </symbol>
+    <symbol id="i-close" viewBox="0 0 24 24">
+      <path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" />
+    </symbol>
+    <symbol id="i-bomb" viewBox="0 0 24 24">
+      <rect x="5" y="9" width="14" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.7" />
+      <path d="M9 13h6M9 16.2h3.6" fill="none" stroke="currentColor" stroke-width="1.5" />
+      <path d="M12 9V6M12 6c0-2 1.4-3 3.4-3" fill="none" stroke="currentColor" stroke-width="1.7" />
+      <circle cx="16.2" cy="3" r="1.4" fill="currentColor" />
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24">
+      <path d="M4.5 12.6l5 5L19.5 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square" />
+    </symbol>
+    <symbol id="i-info" viewBox="0 0 24 24">
+      <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6" />
+      <path d="M12 10.4v6.2M12 7.2v1.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+    </symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24">
+      <path d="M12 3.2L22 21H2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
+      <path d="M12 9v5.2M12 17.2v1.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" />
+    </symbol>
+    <symbol id="i-skull" viewBox="0 0 24 24">
+      <path d="M12 2.6c-4.6 0-8 3.2-8 7.6 0 2.5 1.2 4.5 3 5.7v3.3c0 .9.7 1.6 1.6 1.6h6.8c.9 0 1.6-.7 1.6-1.6v-3.3c1.8-1.2 3-3.2 3-5.7 0-4.4-3.4-7.6-8-7.6z" fill="none" stroke="currentColor" stroke-width="1.6" />
+      <circle cx="8.8" cy="10.8" r="1.8" fill="currentColor" />
+      <circle cx="15.2" cy="10.8" r="1.8" fill="currentColor" />
+      <path d="M10.6 21v-2.6M13.4 21v-2.6" fill="none" stroke="currentColor" stroke-width="1.5" />
+    </symbol>
+  </svg>
+
+  <!-- ============================================================
+       UI root — every layer lives here, stacked above the canvas
+       ============================================================ -->
+  <div id="ui-root" data-team="T">
+
+    <!-- ==========================================================
+         HUD (non-interactive, pointer-events: none)
+         ========================================================== -->
+    <div id="hud" class="hud" hidden>
+      <div class="hud-shade" aria-hidden="true"></div>
+
+      <!-- sniper scope overlay: black vignette + reticle, sits under HUD panels -->
+      <div id="scope-overlay" class="scope-overlay" hidden aria-hidden="true">
+        <div class="scope-lens-glow"></div>
+        <div class="scope-reticle">
+          <span class="scope-post scope-post--top"></span>
+          <span class="scope-post scope-post--bottom"></span>
+          <span class="scope-post scope-post--left"></span>
+          <span class="scope-post scope-post--right"></span>
+          <span class="scope-line scope-line--h"></span>
+          <span class="scope-line scope-line--v"></span>
+          <span class="scope-dot"></span>
+          <span class="scope-mil scope-mil--l1"></span>
+          <span class="scope-mil scope-mil--l2"></span>
+          <span class="scope-mil scope-mil--r1"></span>
+          <span class="scope-mil scope-mil--r2"></span>
+          <span class="scope-mil scope-mil--u1"></span>
+          <span class="scope-mil scope-mil--d1"></span>
+        </div>
+        <div class="scope-ring" aria-hidden="true"></div>
+        <div class="scope-fov" id="scope-fov"></div>
+        <div class="scope-brand" aria-hidden="true">OPTIC // ACTIVE</div>
+      </div>
+
+      <!-- death dim/desaturate layer (sits under HUD panels so HUD stays readable) -->
+      <div id="death-overlay" class="death-overlay" hidden aria-hidden="true"></div>
+
+      <!-- top-left: radar + money + buy hint -->
+      <div class="hud-left-rail">
+        <div class="radar-panel">
+          <div class="radar-head">
+            <span class="radar-title"><i class="live-dot"></i> TACMAP</span>
+            <span class="radar-map">de_dust2</span>
+          </div>
+          <div class="radar-frame">
+            <canvas id="radar-canvas" width="180" height="180" aria-hidden="true"></canvas>
+            <span class="corner corner--tl" aria-hidden="true"></span>
+            <span class="corner corner--tr" aria-hidden="true"></span>
+            <span class="corner corner--bl" aria-hidden="true"></span>
+            <span class="corner corner--br" aria-hidden="true"></span>
+            <span class="radar-scan" aria-hidden="true"></span>
+          </div>
+        </div>
+
+        <div class="money-panel">
+          <span class="team-chip" id="hud-team-chip"><b>T</b></span>
+          <div class="money-info">
+            <span class="money-label"><span id="money-team">TERRORIST</span> // FUNDS</span>
+            <span class="money-value" id="money-value">$800</span>
+          </div>
+        </div>
+
+        <div id="buy-hint" class="buy-hint" hidden>
+          <span class="key-token">[B]</span><span id="buy-hint-text">BUY MENU</span>
+        </div>
+      </div>
+
+      <!-- top-center: score bar -->
+      <div id="score-bar" class="score-bar" data-phase="freeze">
+        <div class="score-side score-side--ct" id="score-side-ct">
+          <span class="score-num" id="score-ct">0</span>
+          <span class="score-id">
+            <span class="score-name"><b>CT</b><span class="score-long">COUNTER-TERRORISTS</span><span class="score-you">YOU</span></span>
+            <span class="score-pips" id="score-pips-ct" aria-hidden="true"></span>
+          </span>
+        </div>
+        <div class="score-center">
+          <div class="score-phase" id="timer-phase">FREEZE TIME</div>
+          <div class="score-timer" id="timer">1:55</div>
+          <div class="score-meta"><span id="round-label">ROUND 1</span><span class="score-sep">/</span><span id="round-target">FIRST TO 8</span></div>
+        </div>
+        <div class="score-side score-side--t" id="score-side-t">
+          <span class="score-id">
+            <span class="score-name"><span class="score-you">YOU</span><span class="score-long">TERRORISTS</span><b>T</b></span>
+            <span class="score-pips" id="score-pips-t" aria-hidden="true"></span>
+          </span>
+          <span class="score-num" id="score-t">0</span>
+        </div>
+      </div>
+
+      <!-- bomb status, under the score bar -->
+      <div id="bomb-banner" class="bomb-banner" hidden role="status">
+        <svg class="bomb-icon" aria-hidden="true"><use href="#i-bomb" /></svg>
+        <span class="bomb-label" id="bomb-banner-label">BOMB PLANTED</span>
+        <span class="bomb-clock" id="bomb-banner-clock">0:32</span>
+      </div>
+
+      <!-- center banner: round intro / result -->
+      <div id="banner" class="banner" hidden role="status" aria-live="polite" data-kind="info" data-tone="info">
+        <div class="banner-kicker"><span class="kicker-line" aria-hidden="true"></span><span id="banner-kicker">ROUND UPDATE</span><span class="kicker-line" aria-hidden="true"></span></div>
+        <div class="banner-title" id="banner-title"></div>
+        <div class="banner-subtitle" id="banner-subtitle"></div>
+      </div>
+
+      <!-- top-right: kill feed -->
+      <div id="kill-feed" class="kill-feed" aria-live="off" aria-label="Kill feed"></div>
+
+      <!-- crosshair -->
+      <div id="crosshair" class="crosshair" aria-hidden="true">
+        <span class="ch-line ch-top"></span>
+        <span class="ch-line ch-bottom"></span>
+        <span class="ch-line ch-left"></span>
+        <span class="ch-line ch-right"></span>
+        <span class="ch-dot"></span>
+      </div>
+
+      <!-- hit confirmation X -->
+      <div id="hitmarker" class="hitmarker" aria-hidden="true">
+        <span></span><span></span><span></span><span></span>
+      </div>
+
+      <!-- death message (dim layer is #death-overlay) -->
+      <div id="death-message" class="death-message" hidden role="status">
+        <div class="death-rule" aria-hidden="true"></div>
+        <div class="death-title" id="death-title">ELIMINATED</div>
+        <div class="death-sub" id="death-message-text">SPECTATING — STAND BY FOR NEXT ROUND</div>
+        <div class="death-rule" aria-hidden="true"></div>
+      </div>
+
+      <!-- bottom-left: health + armor -->
+      <div id="vitals" class="vitals">
+        <div class="vital vital--health" id="health-block">
+          <span class="vital-icon vital-icon--health" aria-hidden="true"><svg><use href="#i-plus" /></svg></span>
+          <div class="vital-body">
+            <div class="vital-head">
+              <span class="vital-label">HEALTH</span>
+              <span class="vital-num" id="health-value">100</span>
+            </div>
+            <div class="vital-bar"><i id="health-fill"></i></div>
+          </div>
+        </div>
+        <div class="vital-divider" aria-hidden="true"></div>
+        <div class="vital vital--armor" id="armor-block">
+          <span class="vital-icon vital-icon--armor" aria-hidden="true"><svg><use href="#i-shield" /></svg></span>
+          <div class="vital-body">
+            <div class="vital-head">
+              <span class="vital-label">ARMOR</span>
+              <span class="vital-num" id="armor-value">0</span>
+              <span class="armor-helmet" id="armor-helmet" hidden><svg aria-hidden="true"><use href="#i-helmet" /></svg>HELMET</span>
+            </div>
+            <div class="vital-bar vital-bar--armor"><i id="armor-fill"></i></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- bottom-right: weapon + ammo -->
+      <div id="ammo-panel" class="ammo-panel">
+        <div class="ammo-head">
+          <span class="weapon-slot" id="weapon-slot">PRIMARY</span>
+          <span class="weapon-name" id="weapon-name">AK-47</span>
+        </div>
+        <div class="ammo-body">
+          <span class="ammo-mag" id="ammo-mag">30</span>
+          <span class="ammo-slash">/</span>
+          <span class="ammo-reserve" id="ammo-reserve">90</span>
+          <span class="ammo-unit">ROUNDS</span>
+        </div>
+      </div>
+
+      <!-- bottom-center stack: ability prompt, action progress, hint -->
+      <div id="ability-prompt" class="ability-prompt" hidden role="status"></div>
+
+      <div id="action-progress" class="action-progress" hidden role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Action progress">
+        <div class="action-head">
+          <span class="action-label" id="action-label">PLANTING C4</span>
+          <span class="action-pct" id="action-pct">0%</span>
+        </div>
+        <div class="action-track"><i id="action-fill"></i></div>
+      </div>
+
+      <div id="hint" class="hint" hidden></div>
+
+      <!-- full-screen feedback layers -->
+      <div id="damage-vignette" class="damage-vignette" aria-hidden="true"></div>
+      <div id="flash-overlay" class="flash-overlay" aria-hidden="true"></div>
+    </div>
+
+    <!-- ==========================================================
+         MAIN MENU
+         ========================================================== -->
+    <section id="menu" class="overlay menu is-open" aria-label="Main menu">
+      <div class="menu-bg" aria-hidden="true">
+        <div class="menu-grid"></div>
+        <div class="menu-sun"></div>
+        <svg class="menu-skyline" viewBox="0 0 1440 640" preserveAspectRatio="xMaxYMax slice" focusable="false">
+          <defs>
+            <radialGradient id="skySunGlow" cx=".5" cy=".5" r=".5">
+              <stop offset="0" stop-color="#f8c983" stop-opacity=".62" />
+              <stop offset=".5" stop-color="#db9c4d" stop-opacity=".24" />
+              <stop offset="1" stop-color="#db9c4d" stop-opacity="0" />
+            </radialGradient>
+            <linearGradient id="skySun" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ffdc9e" stop-opacity=".95" />
+              <stop offset=".55" stop-color="#e7a958" stop-opacity=".62" />
+              <stop offset="1" stop-color="#c47d33" stop-opacity=".05" />
+            </linearGradient>
+            <linearGradient id="skyHaze" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#0b0907" stop-opacity="0" />
+              <stop offset=".62" stop-color="#0b0907" stop-opacity=".72" />
+              <stop offset="1" stop-color="#060504" stop-opacity=".98" />
+            </linearGradient>
+          </defs>
+          <circle cx="1000" cy="292" r="350" fill="url(#skySunGlow)" />
+          <circle cx="1000" cy="292" r="150" fill="url(#skySun)" />
+          <!-- far town skyline -->
+          <g fill="#251d15">
+            <rect x="424" y="492" width="72" height="80" />
+            <rect x="500" y="464" width="54" height="108" />
+            <path d="M505 464a22 22 0 0 1 44 0z" />
+            <rect x="554" y="440" width="66" height="132" />
+            <rect x="566" y="412" width="42" height="28" />
+            <path d="M571 412a16 16 0 0 1 32 0z" />
+            <rect x="620" y="472" width="88" height="100" />
+            <rect x="706" y="432" width="58" height="140" />
+            <rect x="722" y="396" width="26" height="36" />
+            <path d="M722 396a13 13 0 0 1 26 0z" />
+            <rect x="764" y="466" width="100" height="106" />
+            <rect x="884" y="338" width="34" height="234" />
+            <rect x="876" y="410" width="50" height="10" />
+            <rect x="878" y="360" width="46" height="8" />
+            <path d="M885 338l16-54 16 54z" />
+            <rect x="898" y="262" width="6" height="22" />
+            <rect x="926" y="458" width="92" height="114" />
+            <rect x="1018" y="422" width="58" height="150" />
+            <rect x="1043" y="330" width="5" height="92" />
+            <rect x="1031" y="352" width="28" height="4" />
+            <rect x="1025" y="370" width="40" height="4" />
+            <circle cx="1045.5" cy="327" r="4" />
+            <rect x="1076" y="452" width="118" height="120" />
+            <path d="M1108 452a32 32 0 0 1 64 0z" />
+            <rect x="1194" y="430" width="66" height="142" />
+            <rect x="1222" y="398" width="22" height="32" />
+            <path d="M1222 398a11 11 0 0 1 22 0z" />
+            <rect x="1260" y="470" width="126" height="102" />
+            <rect x="1386" y="442" width="54" height="130" />
+            <path d="M1391 442a22 22 0 0 1 44 0z" />
+          </g>
+          <!-- lit windows on far town -->
+          <g fill="#f0b665" opacity=".62">
+            <rect x="514" y="486" width="6" height="10" />
+            <rect x="530" y="486" width="6" height="10" />
+            <rect x="582" y="468" width="5" height="8" />
+            <rect x="602" y="468" width="5" height="8" />
+            <rect x="730" y="458" width="5" height="9" />
+            <rect x="742" y="474" width="5" height="9" />
+            <rect x="888" y="372" width="5" height="10" />
+            <rect x="908" y="388" width="5" height="10" />
+            <rect x="1036" y="446" width="6" height="10" />
+            <rect x="1052" y="446" width="6" height="10" />
+            <rect x="1118" y="486" width="7" height="10" />
+            <rect x="1142" y="486" width="7" height="10" />
+            <rect x="1216" y="452" width="5" height="8" />
+            <rect x="1300" y="492" width="6" height="10" />
+            <rect x="1320" y="492" width="6" height="10" />
+          </g>
+          <!-- near foreground walls, crenellations and arches -->
+          <g fill="#0d0b08">
+            <rect x="398" y="552" width="212" height="88" />
+            <rect x="398" y="536" width="18" height="20" />
+            <rect x="432" y="536" width="18" height="20" />
+            <rect x="466" y="536" width="18" height="20" />
+            <rect x="500" y="536" width="18" height="20" />
+            <rect x="534" y="536" width="18" height="20" />
+            <rect x="568" y="536" width="18" height="20" />
+            <rect x="644" y="528" width="272" height="112" />
+            <rect x="644" y="512" width="20" height="20" />
+            <rect x="680" y="512" width="20" height="20" />
+            <rect x="716" y="512" width="20" height="20" />
+            <rect x="752" y="512" width="20" height="20" />
+            <rect x="788" y="512" width="20" height="20" />
+            <rect x="824" y="512" width="20" height="20" />
+            <rect x="860" y="512" width="20" height="20" />
+            <rect x="892" y="512" width="24" height="20" />
+            <rect x="958" y="500" width="256" height="140" />
+            <rect x="958" y="484" width="22" height="20" />
+            <rect x="998" y="484" width="22" height="20" />
+            <rect x="1038" y="484" width="22" height="20" />
+            <rect x="1078" y="484" width="22" height="20" />
+            <rect x="1118" y="484" width="22" height="20" />
+            <rect x="1158" y="484" width="22" height="20" />
+            <rect x="1240" y="458" width="104" height="182" />
+            <rect x="1254" y="434" width="76" height="28" />
+            <path d="M1266 434a26 26 0 0 1 52 0z" />
+            <rect x="1362" y="500" width="82" height="140" />
+            <rect x="1362" y="484" width="18" height="20" />
+            <rect x="1396" y="484" width="18" height="20" />
+            <rect x="1430" y="484" width="18" height="20" />
+          </g>
+          <!-- arch openings / depth -->
+          <g fill="#1a140e">
+            <path d="M476 640v-44a22 22 0 0 1 44 0v44z" />
+            <path d="M708 640v-62a38 38 0 0 1 76 0v62z" />
+            <path d="M1004 640v-50a24 24 0 0 1 48 0v50z" />
+            <path d="M1104 640v-34a18 18 0 0 1 36 0v34z" />
+            <path d="M1292 640v-58a26 26 0 0 1 52 0v58z" />
+          </g>
+          <!-- hanging cables -->
+          <g fill="none" stroke="#070604" stroke-width="2.4" opacity=".85">
+            <path d="M958 520 Q 1080 566 1228 508" />
+            <path d="M900 486 Q 1010 530 1076 468" />
+            <path d="M1296 458 Q 1340 500 1384 478" />
+          </g>
+          <!-- ground haze -->
+          <rect x="0" y="392" width="1440" height="248" fill="url(#skyHaze)" />
+        </svg>
+        <div class="menu-scan"></div>
+        <div class="menu-noise"></div>
+        <div class="menu-vignette"></div>
+      </div>
+
+      <div class="menu-frame">
+        <header class="menu-top">
+          <div class="brand">
+            <svg class="brand-mark" aria-hidden="true"><use href="#i-target" /></svg>
+            <span class="brand-name">CS 1.6 <i>//</i> WEB</span>
+            <span class="brand-tag">FAN-MADE TRIBUTE</span>
+          </div>
+          <div class="menu-top-right">
+            <span class="status-pill"><i class="live-dot"></i> OFFLINE READY</span>
+            <span class="menu-top-meta">DE_DUST2 · 5V5 · THREE.JS</span>
+          </div>
+        </header>
+
+        <div class="menu-main">
+          <div class="menu-col menu-col--primary">
+            <div class="menu-hero">
+              <div class="hero-eyebrow">
+                <span class="eyebrow-line" aria-hidden="true"></span>
+                ORIGINAL TACTICAL FPS <span class="eyebrow-slash">//</span> BUILD 1.6
+              </div>
+              <h1 class="hero-title" aria-label="Counter-Strike 1.6 Web">
+                <span class="hero-line hero-line--1">COUNTER-STRIKE</span>
+                <span class="hero-line hero-line--2"><span class="hero-ver">1.6</span><span class="hero-slash" aria-hidden="true">//</span><span class="hero-web">WEB</span></span>
+              </h1>
+              <p class="hero-sub"><span class="hero-sub-map">de_dust2</span> · 5v5 · Fan-made Three.js tribute</p>
+            </div>
+
+            <div class="menu-section">
+              <div class="section-head">
+                <span class="section-index">01</span>
+                <span class="section-title">Choose your side</span>
+                <span class="section-rule" aria-hidden="true"></span>
+                <span class="section-note">5V5 BOMB DEFUSAL</span>
+              </div>
+              <div class="team-cards" id="team-cards" role="group" aria-label="Team selection">
+                <button class="team-card team-card--t is-selected" id="team-card-t" data-team="T" type="button" aria-pressed="true">
+                  <span class="team-card-top">
+                    <span class="team-emblem" aria-hidden="true">
+                      <svg viewBox="0 0 48 48" focusable="false">
+                        <path d="M24 3.5l17.5 10.2v20.6L24 44.5 6.5 34.3V13.7z" fill="none" stroke="currentColor" stroke-width="2" />
+                        <path d="M24 11.5l7.4 9.3h-4.2l5.6 7.6L24 36.4l-8.8-8 5.6-7.6h-4.2z" fill="currentColor" />
+                      </svg>
+                    </span>
+                    <span class="team-id">
+                      <b class="team-name">TERRORISTS</b>
+                      <small class="team-role">INSURGENT CELL // OFFENSE</small>
+                    </span>
+                    <span class="team-radio" aria-hidden="true"><i></i></span>
+                  </span>
+                  <span class="team-desc">Plant the C4 at bombsite A or B, then hold the site until the clock runs out.</span>
+                  <span class="team-card-foot">
+                    <span class="team-kit">GLOCK-18 · KNIFE · C4</span>
+                    <span class="team-state">SELECTED</span>
+                  </span>
+                </button>
+                <button class="team-card team-card--ct" id="team-card-ct" data-team="CT" type="button" aria-pressed="false">
+                  <span class="team-card-top">
+                    <span class="team-emblem" aria-hidden="true">
+                      <svg viewBox="0 0 48 48" focusable="false">
+                        <path d="M24 4l16.5 5.6v13.2C40.5 33.2 33.7 40.4 24 44.4 14.3 40.4 7.5 33.2 7.5 22.8V9.6z" fill="none" stroke="currentColor" stroke-width="2" />
+                        <circle cx="24" cy="23.5" r="7.4" fill="none" stroke="currentColor" stroke-width="1.8" />
+                        <path d="M24 12.4v5.6M24 28.8v5.8M12.6 23.5h5.8M29.6 23.5h5.8" fill="none" stroke="currentColor" stroke-width="1.8" />
+                        <circle cx="24" cy="23.5" r="2" fill="currentColor" />
+                      </svg>
+                    </span>
+                    <span class="team-id">
+                      <b class="team-name">COUNTER-TERRORISTS</b>
+                      <small class="team-role">TACTICAL UNIT // DEFENSE</small>
+                    </span>
+                    <span class="team-radio" aria-hidden="true"><i></i></span>
+                  </span>
+                  <span class="team-desc">Defend both bombsites, retake the plant and cut the wires before detonation.</span>
+                  <span class="team-card-foot">
+                    <span class="team-kit">USP · KNIFE · DEFUSE KIT</span>
+                    <span class="team-state">SELECT</span>
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <div class="menu-row">
+              <div class="menu-section menu-section--difficulty">
+                <div class="section-head">
+                  <span class="section-index">02</span>
+                  <span class="section-title">Threat level</span>
+                  <span class="section-rule" aria-hidden="true"></span>
+                </div>
+                <div class="seg-control" id="difficulty-group" role="group" aria-label="Difficulty">
+                  <button class="seg-btn" type="button" data-difficulty="easy" aria-pressed="false">EASY</button>
+                  <button class="seg-btn is-active" type="button" data-difficulty="normal" aria-pressed="true">NORMAL</button>
+                  <button class="seg-btn" type="button" data-difficulty="hard" aria-pressed="false">HARD</button>
+                </div>
+                <p class="field-note" id="difficulty-note">Standard CS 1.6 bot reflexes and accuracy.</p>
+              </div>
+
+              <div class="menu-section menu-section--settings">
+                <div class="section-head">
+                  <span class="section-index">03</span>
+                  <span class="section-title">Calibration</span>
+                  <span class="section-rule" aria-hidden="true"></span>
+                </div>
+                <div class="slider-field">
+                  <div class="slider-head">
+                    <label for="menu-sensitivity">Sensitivity</label>
+                    <output for="menu-sensitivity" id="menu-sensitivity-out">1.20</output>
+                  </div>
+                  <input id="menu-sensitivity" class="range" type="range" min="0.2" max="4" step="0.05" value="1.2" autocomplete="off" />
+                </div>
+                <div class="slider-field">
+                  <div class="slider-head">
+                    <label for="menu-volume">Volume</label>
+                    <output for="menu-volume" id="menu-volume-out">70%</output>
+                  </div>
+                  <input id="menu-volume" class="range" type="range" min="0" max="1" step="0.01" value="0.7" autocomplete="off" />
+                </div>
+              </div>
+            </div>
+
+            <div class="deploy-row">
+              <button id="deploy-btn" class="btn btn-primary btn-deploy" type="button">
+                <span class="deploy-label">DEPLOY</span>
+                <span class="deploy-enter"><kbd>ENTER</kbd></span>
+                <svg class="deploy-arrow" aria-hidden="true"><use href="#i-arrow" /></svg>
+              </button>
+              <div class="deploy-meta">
+                <span class="deploy-meta-row"><i>SIDE</i><b id="menu-team-summary">TERRORISTS</b></span>
+                <span class="deploy-meta-row"><i>THREAT</i><b id="menu-difficulty-summary">NORMAL</b></span>
+                <span class="deploy-meta-row deploy-meta-row--muted"><i>INPUT</i><b>WASD + MOUSE</b></span>
+              </div>
+            </div>
+          </div>
+
+          <aside class="menu-col menu-col--side">
+            <section class="tactical-panel brief-panel" aria-label="Mission brief">
+              <div class="panel-head">
+                <span class="panel-kicker">MISSION BRIEF</span>
+                <span class="panel-meta">DE_DUST2 // 5V5</span>
+              </div>
+              <p class="brief-lead">Two squads. One sun-baked town. No second chances until the round is over.</p>
+              <ul class="brief-list">
+                <li><span class="brief-index">01</span><div><b>PLANT OR DEFUSE</b><span>Attackers set the C4 at A or B. Defenders retake and cut the wires.</span></div></li>
+                <li><span class="brief-index">02</span><div><b>ELIMINATE THE SQUAD</b><span>Clear the enemy team to take the round and bank the reward.</span></div></li>
+                <li><span class="brief-index">03</span><div><b>WIN THE MATCH</b><span>Bank rounds, manage your economy and reach the round cap first.</span></div></li>
+              </ul>
+              <div class="brief-tags" aria-hidden="true"><span>A SITE</span><span>LONG A</span><span>MID</span><span>CATWALK</span><span>B SITE</span><span>TUNNELS</span></div>
+            </section>
+
+            <section class="tactical-panel controls-panel" aria-label="Controls reference">
+              <div class="panel-head">
+                <span class="panel-kicker">CONTROLS</span>
+                <span class="panel-meta">KEYBOARD + MOUSE</span>
+              </div>
+              <div class="controls-grid">
+                <div class="control"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Move</span></div>
+                <div class="control"><span class="keys"><kbd>Mouse</kbd></span><span>Aim</span></div>
+                <div class="control"><span class="keys"><kbd>LMB</kbd></span><span>Fire</span></div>
+                <div class="control"><span class="keys"><kbd>RMB</kbd></span><span>Scope / Alt</span></div>
+                <div class="control"><span class="keys"><kbd>R</kbd></span><span>Reload</span></div>
+                <div class="control"><span class="keys"><kbd>1</kbd><kbd>–</kbd><kbd>5</kbd></span><span>Weapons</span></div>
+                <div class="control"><span class="keys"><kbd>B</kbd></span><span>Buy menu</span></div>
+                <div class="control"><span class="keys"><kbd>E</kbd></span><span>Use / Plant / Defuse</span></div>
+                <div class="control"><span class="keys"><kbd>Space</kbd></span><span>Jump</span></div>
+                <div class="control"><span class="keys"><kbd>Ctrl</kbd></span><span>Crouch</span></div>
+                <div class="control"><span class="keys"><kbd>Shift</kbd></span><span>Walk</span></div>
+                <div class="control"><span class="keys"><kbd>Tab</kbd></span><span>Scores</span></div>
+                <div class="control"><span class="keys"><kbd>Q</kbd></span><span>Last weapon</span></div>
+                <div class="control"><span class="keys"><kbd>Esc</kbd></span><span>Pause</span></div>
+              </div>
+            </section>
+          </aside>
+        </div>
+
+        <footer class="menu-footer">
+          <span class="disclaimer"><svg aria-hidden="true"><use href="#i-info" /></svg>Unofficial fan-made tribute · Not affiliated with Valve</span>
+          <span class="footer-meta">WASD + MOUSE · [B] BUY · [TAB] SCORES · [ESC] PAUSE</span>
+        </footer>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         BUY MENU
+         ========================================================== -->
+    <section id="buy-menu" class="overlay buy-menu" hidden aria-label="Buy menu">
+      <div class="buy-shell" id="buy-shell" tabindex="-1">
+        <header class="buy-head">
+          <div class="buy-head-id">
+            <span class="buy-emblem" id="buy-emblem">T</span>
+            <div class="buy-head-text">
+              <div class="buy-kicker"><span id="buy-team-name">TERRORIST</span> ARMORY <span class="dot">·</span> DE_DUST2</div>
+              <h2 class="buy-title">BUY MENU</h2>
+            </div>
+          </div>
+          <div class="buy-head-meta">
+            <span class="buy-window" id="buy-timer"><i class="live-dot"></i><span>BUY WINDOW</span></span>
+            <div class="buy-money-wrap">
+              <span class="buy-money-label">FUNDS</span>
+              <span class="buy-money" id="buy-money">$800</span>
+            </div>
+            <button id="buy-close" class="buy-close-btn" type="button" aria-label="Close buy menu (B)" title="Close buy menu (B)">
+              <span class="key-token">[B]</span><span>CLOSE</span><svg aria-hidden="true"><use href="#i-close" /></svg>
+            </button>
+          </div>
+        </header>
+        <nav class="buy-tabs" id="buy-tabs" role="tablist" aria-label="Buy categories"></nav>
+        <div class="buy-body">
+          <div class="buy-grid-wrap" id="buy-grid-wrap">
+            <div class="buy-grid" id="buy-grid" role="group" aria-label="Buy items"></div>
+          </div>
+          <aside class="buy-detail" id="buy-detail" aria-live="polite"></aside>
+        </div>
+        <footer class="buy-foot">
+          <div class="buy-foot-hints">
+            <span><b>CLICK</b> BUY</span>
+            <span><b>HOVER</b> INTEL</span>
+            <span><b class="key-token">[B]</b> CLOSE</span>
+          </div>
+          <div class="buy-foot-note">LOADOUT RESETS ON ROUND END</div>
+        </footer>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         PAUSE MENU
+         ========================================================== -->
+    <section id="pause-menu" class="overlay pause-menu" hidden aria-label="Pause menu">
+      <div class="pause-shell tactical-panel" id="pause-shell" tabindex="-1">
+        <header class="pause-head">
+          <div class="pause-head-main">
+            <div class="pause-kicker"><span class="kicker-line" aria-hidden="true"></span> MATCH SUSPENDED <span class="kicker-line" aria-hidden="true"></span></div>
+            <h2 class="pause-title">PAUSED</h2>
+            <p class="pause-sub" id="pause-score">CT 0 — 0 T · ROUND 1</p>
+          </div>
+          <div class="pause-flag"><i class="live-dot live-dot--amber"></i> POINTER RELEASED</div>
+        </header>
+        <div class="pause-body">
+          <div class="pause-main">
+            <div class="pause-actions">
+              <button id="pause-resume" class="btn btn-primary btn-resume" type="button">
+                <span>RESUME MATCH</span>
+                <svg aria-hidden="true"><use href="#i-arrow" /></svg>
+              </button>
+              <button id="pause-quit" class="btn btn-ghost-danger" type="button">
+                <span>QUIT TO MENU</span>
+              </button>
+            </div>
+            <div class="pause-settings">
+              <div class="slider-field">
+                <div class="slider-head">
+                  <label for="pause-sensitivity">Sensitivity</label>
+                  <output for="pause-sensitivity" id="pause-sensitivity-out">1.20</output>
+                </div>
+                <input id="pause-sensitivity" class="range" type="range" min="0.2" max="4" step="0.05" value="1.2" autocomplete="off" />
+              </div>
+              <div class="slider-field">
+                <div class="slider-head">
+                  <label for="pause-volume">Volume</label>
+                  <output for="pause-volume" id="pause-volume-out">70%</output>
+                </div>
+                <input id="pause-volume" class="range" type="range" min="0" max="1" step="0.01" value="0.7" autocomplete="off" />
+              </div>
+            </div>
+            <p class="pause-hint">Resume re-locks the mouse. Press <kbd>Esc</kbd> or <b>RESUME</b> to get back into the round.</p>
+          </div>
+          <div class="pause-ref tactical-panel" aria-label="Controls reference">
+            <div class="panel-head">
+              <span class="panel-kicker">CONTROLS</span>
+              <span class="panel-meta">REFERENCE</span>
+            </div>
+            <div class="controls-grid controls-grid--compact">
+              <div class="control"><span class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>Move</span></div>
+              <div class="control"><span class="keys"><kbd>Mouse</kbd></span><span>Aim</span></div>
+              <div class="control"><span class="keys"><kbd>LMB</kbd></span><span>Fire</span></div>
+              <div class="control"><span class="keys"><kbd>RMB</kbd></span><span>Scope / Alt</span></div>
+              <div class="control"><span class="keys"><kbd>R</kbd></span><span>Reload</span></div>
+              <div class="control"><span class="keys"><kbd>1</kbd><kbd>–</kbd><kbd>5</kbd></span><span>Weapons</span></div>
+              <div class="control"><span class="keys"><kbd>B</kbd></span><span>Buy menu</span></div>
+              <div class="control"><span class="keys"><kbd>E</kbd></span><span>Use / Plant / Defuse</span></div>
+              <div class="control"><span class="keys"><kbd>Space</kbd></span><span>Jump</span></div>
+              <div class="control"><span class="keys"><kbd>Ctrl</kbd></span><span>Crouch</span></div>
+              <div class="control"><span class="keys"><kbd>Shift</kbd></span><span>Walk</span></div>
+              <div class="control"><span class="keys"><kbd>Tab</kbd></span><span>Scores</span></div>
+              <div class="control"><span class="keys"><kbd>Q</kbd></span><span>Last weapon</span></div>
+              <div class="control"><span class="keys"><kbd>Esc</kbd></span><span>Pause</span></div>
+            </div>
+          </div>
+        </div>
+        <footer class="pause-foot">
+          <span><i class="live-dot live-dot--amber"></i> MATCH CLOCK PAUSED</span>
+          <span>DE_DUST2 // TACTICAL PAUSE</span>
+        </footer>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         SCOREBOARD (hold Tab)
+         ========================================================== -->
+    <section id="scoreboard" class="overlay scoreboard" hidden aria-label="Scoreboard">
+      <div class="sb-shell">
+        <header class="sb-head">
+          <div class="sb-title-wrap">
+            <span class="sb-kicker">MATCH STATUS</span>
+            <h2 class="sb-title">SCOREBOARD</h2>
+          </div>
+          <div class="sb-scoreline">
+            <span class="sb-team-tag sb-team-tag--ct">CT</span>
+            <b class="sb-score" id="sb-score-ct">0</b>
+            <span class="sb-colon">:</span>
+            <b class="sb-score" id="sb-score-t">0</b>
+            <span class="sb-team-tag sb-team-tag--t">T</span>
+            <span class="sb-round" id="sb-round-label">ROUND 1</span>
+            <span class="sb-target" id="sb-target">FIRST TO 8</span>
+          </div>
+        </header>
+        <div class="sb-teams" id="scoreboard-body"></div>
+        <footer class="sb-foot">
+          <span><span class="key-token">[TAB]</span> HOLD TO VIEW</span>
+          <span>DE_DUST2 // 5V5 BOMB DEFUSAL</span>
+        </footer>
+      </div>
+    </section>
+
+    <!-- ==========================================================
+         END SCREEN
+         ========================================================== -->
+    <section id="end-screen" class="overlay end-screen" hidden aria-label="Match results" data-result="victory">
+      <div class="end-bg" aria-hidden="true">
+        <div class="end-sun"></div>
+        <div class="end-grid"></div>
+        <div class="end-scan"></div>
+        <div class="end-noise"></div>
+        <div class="end-vignette"></div>
+      </div>
+      <div class="end-shell">
+        <header class="end-head">
+          <div class="end-kicker"><span class="kicker-line" aria-hidden="true"></span><span>MATCH COMPLETE</span><span class="kicker-dot">//</span><span>DE_DUST2</span><span class="kicker-line" aria-hidden="true"></span></div>
+          <h2 class="end-title" id="end-title">VICTORY</h2>
+          <p class="end-subtitle" id="end-subtitle">COUNTER-TERRORISTS WIN</p>
+        </header>
+
+        <div class="end-scorebar">
+          <div class="end-team end-team--ct" id="end-team-ct">
+            <span class="end-team-tag">CT</span>
+            <span class="end-team-name">COUNTER-TERRORISTS</span>
+            <span class="end-team-score" id="end-score-ct">0</span>
+          </div>
+          <div class="end-vs">
+            <span class="end-vs-label">FINAL SCORE</span>
+            <span class="end-difficulty" id="end-difficulty">DIFFICULTY · NORMAL</span>
+          </div>
+          <div class="end-team end-team--t" id="end-team-t">
+            <span class="end-team-score" id="end-score-t">0</span>
+            <span class="end-team-name">TERRORISTS</span>
+            <span class="end-team-tag">T</span>
+          </div>
+        </div>
+
+        <div class="end-player-stats" id="end-player-stats" hidden></div>
+
+        <div class="end-rows sb-teams" id="end-rows"></div>
+
+        <footer class="end-actions">
+          <button id="end-play-again" class="btn btn-primary" type="button">
+            <span>PLAY AGAIN</span>
+            <svg aria-hidden="true"><use href="#i-arrow" /></svg>
+          </button>
+          <button id="end-main-menu" class="btn btn-secondary" type="button">
+            <span>MAIN MENU</span>
+          </button>
+          <span class="end-foot-note">MATCH COMPLETE // DE_DUST2</span>
+        </footer>
+      </div>
+    </section>
+
+    <!-- toast notifications (above modals so buy errors are visible) -->
+    <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
