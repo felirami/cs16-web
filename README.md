@@ -45,7 +45,7 @@ Click **DEPLOY** (or press Enter), allow pointer lock, then play. If the browser
 | `Q` | Last weapon |
 | Mouse wheel | Cycle weapons |
 | `E` (hold) | Plant C4 (C4 equipped, in a bombsite) / defuse planted C4 |
-| `B` | Open / close the buy menu (buy zone + buy window) |
+| `B` | Open / close the buy menu (buy zone + buy window) · `1`–`8` switch tabs · arrows navigate · `Enter` purchases |
 | `Tab` (hold) | Scoreboard |
 | `Space` | Jump |
 | `Ctrl` or `C` | Crouch (hold) |

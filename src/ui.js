@@ -78,6 +78,30 @@ function formatKeyTokens(text) {
   return esc(text).replace(/\[([^\[\]]{1,16})\]/g, '<span class="key-token">[$1]</span>');
 }
 
+/* Player preferences survive a reload so sensitivity, volume, side and threat
+   level are not re-picked every session. Storage access is optional-guarded
+   (private windows, disabled storage, file:// origins). */
+const PREFS_KEY = 'cs16.web.prefs.v1';
+
+function readPrefs() {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(PREFS_KEY) : null;
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function writePrefs(prefs) {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+  } catch (_) {
+    /* preferences are best-effort */
+  }
+}
+
 /** Uppercase display label from an id / key. */
 function prettyLabel(key) {
   return String(key == null ? '' : key)
@@ -486,6 +510,7 @@ export class GameUI {
       crosshair: { ...DEFAULT_STATE.crosshair },
       scope: { ...DEFAULT_STATE.scope },
     };
+    this._restorePrefs();
 
     this._els = new Map();
     this._listeners = [];
@@ -506,6 +531,35 @@ export class GameUI {
     } else {
       this._bind();
     }
+  }
+
+  /* ==========================================================================
+     Preferences (persisted across reloads)
+     ======================================================================== */
+
+  _restorePrefs() {
+    const prefs = readPrefs();
+    const team = normalizeTeam(prefs.team, '');
+    if (team === 'T' || team === 'CT') {
+      this.state.team = team;
+      this.state.teamExplicit = true;
+    }
+    if (prefs.difficulty === 'easy' || prefs.difficulty === 'normal' || prefs.difficulty === 'hard') {
+      this.state.difficulty = prefs.difficulty;
+    }
+    const sens = Number(prefs.sensitivity);
+    if (Number.isFinite(sens)) this.state.sensitivity = Math.round(clamp(sens, 0.2, 4) * 100) / 100;
+    const vol = Number(prefs.volume);
+    if (Number.isFinite(vol)) this.state.volume = Math.round(clamp(vol, 0, 1) * 100) / 100;
+  }
+
+  _savePrefs() {
+    writePrefs({
+      team: this.state.team,
+      difficulty: this.state.difficulty,
+      sensitivity: Math.round(this.state.sensitivity * 100) / 100,
+      volume: Math.round(this.state.volume * 100) / 100,
+    });
   }
 
   /* ==========================================================================
@@ -636,16 +690,31 @@ export class GameUI {
     this._on(tabWrap, 'click', (e) => {
       const tab = e.target && e.target.closest ? e.target.closest('.buy-tab') : null;
       if (!tab || !tabWrap.contains(tab)) return;
-      const cat = tab.dataset.category;
-      if (!cat || cat === this.state.buyCategory) return;
-      this.state.buyCategory = cat;
-      this.state.buyHoverId = null;
-      this._renderBuy();
-      const active = tabWrap.querySelector('.buy-tab.is-active');
-      this._focus(active);
+      this._selectBuyCategory(tab.dataset.category, true);
     });
 
     this._on(grid, 'click', (e) => this._onBuyCardClick(e));
+
+    const quickChips = this._q('buy-quick-chips');
+    this._on(quickChips, 'click', (e) => {
+      const chip = e.target && e.target.closest ? e.target.closest('.quick-chip') : null;
+      if (!chip || !quickChips.contains(chip)) return;
+      const item = this._findBuyItem(chip.dataset.itemId);
+      if (!item) return;
+      const info = this._getItemInfo(item, this.state.buyData);
+      if (!info.purchasable) return;
+      this._emit('onBuy', String(item.id));
+    });
+    this._on(quickChips, 'pointerover', (e) => {
+      const chip = e.target && e.target.closest ? e.target.closest('.quick-chip') : null;
+      if (!chip || !quickChips.contains(chip)) return;
+      const item = this._findBuyItem(chip.dataset.itemId);
+      if (!item) return;
+      this.state.buyHoverId = String(item.id);
+      this._renderBuyDetail();
+    });
+
+    this._on(document, 'keydown', (e) => this._onBuyKey(e));
 
     this._on(grid, 'pointerover', (e) => {
       const card = e.target && e.target.closest ? e.target.closest('.buy-card') : null;
@@ -800,6 +869,7 @@ export class GameUI {
     const next = normalizeTeam(team, this.state.team);
     this.state.team = next;
     this.state.teamExplicit = true;
+    this._savePrefs();
     this._applyTeam();
     if (this.state.buyOpen) this._renderBuy();
   }
@@ -808,6 +878,7 @@ export class GameUI {
     const key = String(difficulty || '').toLowerCase();
     const next = key === 'easy' || key === 'hard' || key === 'normal' ? key : 'normal';
     this.state.difficulty = next;
+    this._savePrefs();
     this._syncMenuUI();
   }
 
@@ -854,6 +925,7 @@ export class GameUI {
   _setSensitivity(value, emit) {
     const next = Math.round(clamp(value, 0.2, 4) * 100) / 100;
     this.state.sensitivity = next;
+    this._savePrefs();
     this._syncSliders();
     if (emit) this._emit('onSensitivity', next);
   }
@@ -861,6 +933,7 @@ export class GameUI {
   _setVolume(value, emit) {
     const next = Math.round(clamp(value, 0, 1) * 100) / 100;
     this.state.volume = next;
+    this._savePrefs();
     this._syncSliders();
     if (emit) this._emit('onVolume', next);
   }
@@ -1195,14 +1268,16 @@ export class GameUI {
     el.hidden = false;
   }
 
-  setBuyHint(text) {
+  setBuyHint(text, opts) {
     const el = this._q('buy-hint');
     if (!el) return;
     if (text == null || String(text).trim() === '') {
       el.hidden = true;
+      el.classList.remove('is-closing');
       return;
     }
     el.innerHTML = formatKeyTokens(String(text).trim());
+    el.classList.toggle('is-closing', !!(opts && opts.closing));
     el.hidden = false;
   }
 
@@ -1784,13 +1859,14 @@ export class GameUI {
     }
     const active = this.state.buyCategory;
 
-    // Tabs
+    // Tabs (number badges double as the 1-8 keyboard shortcuts)
     const tabsEl = this._q('buy-tabs');
     if (tabsEl) {
-      tabsEl.innerHTML = categories.map((cat) => {
+      tabsEl.innerHTML = categories.map((cat, i) => {
         const count = data.items.filter((it) => this._itemCategory(it) === cat.id).length;
         const on = cat.id === active;
-        return `<button class="buy-tab${on ? ' is-active' : ''}" type="button" role="tab" aria-selected="${on ? 'true' : 'false'}" data-category="${esc(cat.id)}">${esc(cat.label)}<span class="buy-tab-count">${count}</span></button>`;
+        const key = i < 9 ? `<span class="buy-tab-key" aria-hidden="true">${i + 1}</span>` : '';
+        return `<button class="buy-tab${on ? ' is-active' : ''}" type="button" role="tab" aria-selected="${on ? 'true' : 'false'}" data-category="${esc(cat.id)}">${key}${esc(cat.label)}<span class="buy-tab-count">${count}</span></button>`;
       }).join('');
     }
 
@@ -1820,6 +1896,8 @@ export class GameUI {
     if (focusedCard) focusedCard.classList.add('is-focused');
 
     this._renderBuyDetail();
+    this._renderBuyQuick();
+    this._renderBuyKit();
   }
 
   _buyCardHtml(item, data, team) {
@@ -1834,18 +1912,16 @@ export class GameUI {
     badge = badge.slice(0, 18).toUpperCase();
 
     const stats = buildStatEntries(item).slice(0, 3);
-    let bodyHtml;
-    if (stats.length) {
-      bodyHtml = `<span class="buy-card-stats">${stats.map((s) => {
+    const desc = this._itemDescription(item);
+    const descHtml = desc ? `<span class="buy-card-desc">${esc(desc)}</span>` : '';
+    const statsHtml = stats.length
+      ? `<span class="buy-card-stats">${stats.map((s) => {
         if (s.isText) {
           return `<span class="stat-row stat-row--text"><span class="stat-label">${esc(s.label)}</span><span class="stat-val">${esc(s.display)}</span></span>`;
         }
         return `<span class="stat-row"><span class="stat-label">${esc(s.label)}</span><span class="stat-bar" aria-hidden="true"><i style="--v:${s.fraction.toFixed(2)}"></i></span><span class="stat-val">${esc(s.display)}</span></span>`;
-      }).join('')}</span>`;
-    } else {
-      const desc = this._itemDescription(item) || 'Field intel unavailable.';
-      bodyHtml = `<p class="buy-card-desc">${esc(desc)}</p>`;
-    }
+      }).join('')}</span>`
+      : '';
 
     const stateNote = info.state === 'owned' ? ' (owned)'
       : info.state === 'unaffordable' ? ' (cannot afford)'
@@ -1864,7 +1940,8 @@ export class GameUI {
         <span class="buy-card-name">${esc(name)}</span>
         <span class="buy-card-price">${esc(priceText)}</span>
       </span>
-      ${bodyHtml}
+      ${descHtml}
+      ${statsHtml}
     </button>`;
   }
 
@@ -1872,6 +1949,100 @@ export class GameUI {
     const data = this.state.buyData;
     if (!data || id == null) return null;
     return data.items.find((it) => String(it.id) === String(id)) || null;
+  }
+
+  _selectBuyCategory(cat, fromPointer) {
+    if (!cat || cat === this.state.buyCategory) return;
+    this.state.buyCategory = cat;
+    this.state.buyHoverId = null;
+    this._renderBuy();
+    const tabWrap = this._q('buy-tabs');
+    const active = tabWrap ? tabWrap.querySelector('.buy-tab.is-active') : null;
+    if (fromPointer) this._focus(active);
+  }
+
+  _onBuyKey(e) {
+    if (!this.state.buyOpen) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    const tabs = this.root ? Array.from(this.root.querySelectorAll('#buy-tabs .buy-tab')) : [];
+    if (/^Digit[1-9]$/.test(e.code)) {
+      const tab = tabs[Number(e.code.slice(5)) - 1];
+      if (!tab) return;
+      e.preventDefault();
+      this._selectBuyCategory(tab.dataset.category);
+      return;
+    }
+    const onCard = !!(document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('buy-card'));
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+      const dir = e.code === 'ArrowRight' ? 'right' : 'left';
+      if (onCard) {
+        e.preventDefault();
+        this._moveBuyFocus(dir);
+        return;
+      }
+      if (!tabs.length) return;
+      e.preventDefault();
+      const current = tabs.findIndex((tab) => tab.dataset.category === this.state.buyCategory);
+      const step = dir === 'right' ? 1 : -1;
+      const next = tabs[(Math.max(0, current) + step + tabs.length) % tabs.length];
+      if (next) this._selectBuyCategory(next.dataset.category);
+      return;
+    }
+    if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
+      e.preventDefault();
+      this._moveBuyFocus(e.code === 'ArrowDown' ? 'down' : 'up');
+      return;
+    }
+    if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') {
+      const card = this._focusedBuyCard();
+      if (!card) return;
+      e.preventDefault();
+      this._activateBuyCard(card);
+    }
+  }
+
+  _focusedBuyCard() {
+    const grid = this._q('buy-grid');
+    if (!grid || !this.state.buyHoverId) return null;
+    return grid.querySelector(`.buy-card[data-item-id="${this._cssEscape(String(this.state.buyHoverId))}"]`);
+  }
+
+  _buyColumns(cards) {
+    if (!cards.length) return 1;
+    const top = cards[0].offsetTop;
+    let count = 0;
+    for (const card of cards) {
+      if (Math.abs(card.offsetTop - top) > 2) break;
+      count++;
+    }
+    return Math.max(1, count);
+  }
+
+  _moveBuyFocus(dir) {
+    const grid = this._q('buy-grid');
+    if (!grid) return;
+    const cards = Array.from(grid.querySelectorAll('.buy-card'));
+    if (!cards.length) return;
+    let index = cards.findIndex((card) => card.dataset.itemId === String(this.state.buyHoverId));
+    const columns = this._buyColumns(cards);
+    let next;
+    if (index < 0) {
+      next = 0;
+    } else if (dir === 'right') {
+      next = Math.min(cards.length - 1, index + 1);
+    } else if (dir === 'left') {
+      next = Math.max(0, index - 1);
+    } else if (dir === 'down') {
+      next = Math.min(cards.length - 1, index + columns);
+    } else {
+      next = index - columns;
+      if (next < 0) next = index % columns;
+    }
+    const card = cards[next];
+    if (!card) return;
+    card.focus({ preventScroll: true });
+    this._setBuyFocus(card);
+    if (typeof card.scrollIntoView === 'function') card.scrollIntoView({ block: 'nearest' });
   }
 
   _setBuyFocus(card) {
@@ -1891,8 +2062,12 @@ export class GameUI {
     if (!grid) return;
     const card = e.target && e.target.closest ? e.target.closest('.buy-card') : null;
     if (!card || !grid.contains(card)) return;
+    this._activateBuyCard(card);
+  }
+
+  _activateBuyCard(card) {
     const data = this.state.buyData;
-    if (!data) return;
+    if (!data || !card) return;
     const item = this._findBuyItem(card.dataset.itemId);
     if (!item) return;
     const info = this._getItemInfo(item, data);
@@ -1911,6 +2086,80 @@ export class GameUI {
     }
 
     this._emit('onBuy', String(item.id));
+  }
+
+  /* Quick buy: one-click picks for the best affordable item in each role, so a
+     short category list still leaves the player with an obvious next move. */
+  _quickGroup(item) {
+    const cat = this._itemCategory(item);
+    if (cat === 'rifle' || cat === 'sniper' || cat === 'smg' || cat === 'shotgun' || cat === 'mg') return 'primary';
+    if (cat === 'equipment') return 'armor';
+    if (cat === 'grenade') return 'utility';
+    if (cat === 'pistol') return 'sidearm';
+    return 'other';
+  }
+
+  _suggestBuy(data) {
+    const pools = data.items
+      .map((item) => ({ item, info: this._getItemInfo(item, data) }))
+      .filter((entry) => entry.info.available && entry.info.purchasable);
+    const priority = { rifle: 5, smg: 4, shotgun: 3, sniper: 2, mg: 1, pistol: 1, grenade: 1, equipment: 1 };
+    const picks = [];
+    for (const group of ['primary', 'armor', 'utility', 'sidearm']) {
+      const best = pools
+        .filter((entry) => this._quickGroup(entry.item) === group)
+        .sort((a, b) => {
+          const pa = priority[this._itemCategory(a.item)] || 0;
+          const pb = priority[this._itemCategory(b.item)] || 0;
+          if (pa !== pb) return pb - pa;
+          return b.info.price - a.info.price;
+        })[0];
+      if (best) picks.push(best);
+    }
+    return picks;
+  }
+
+  _renderBuyQuick() {
+    const data = this.state.buyData;
+    const chips = this._q('buy-quick-chips');
+    if (!data || !chips) return;
+    const picks = this._suggestBuy(data);
+    setText(
+      this._q('buy-quick-note'),
+      picks.length
+        ? `${picks.length} RECOMMENDED · FUNDS ${formatMoney(data.money)}`
+        : `NOTHING AFFORDABLE · FUNDS ${formatMoney(data.money)}`,
+    );
+    chips.innerHTML = picks.length
+      ? picks.map(({ item, info }) => {
+        const tag = CATEGORY_TAGS[info.cat] || 'ITEM';
+        const name = this._itemName(item);
+        return `<button class="quick-chip" type="button" data-item-id="${esc(info.id)}" aria-label="Buy ${esc(name)} for ${esc(formatMoney(info.price))}"><span class="quick-chip-tag">${esc(tag)}</span><span>${esc(name)}</span><span class="quick-chip-price">${esc(formatMoney(info.price))}</span></button>`;
+      }).join('')
+      : '<span class="quick-empty"><svg aria-hidden="true"><use href="#i-info"></use></svg>SAVE THIS ROUND — RE-EQUIP NEXT BUY PHASE</span>';
+  }
+
+  _renderBuyKit() {
+    const data = this.state.buyData;
+    const el = this._q('buy-kit');
+    if (!data || !el) return;
+    const owned = data.items.filter((it) => this._isOwned(it, data));
+    const primary = owned.find((it) => this._quickGroup(it) === 'primary');
+    const secondary = owned.find((it) => this._quickGroup(it) === 'sidearm');
+    const grenades = owned.filter((it) => this._quickGroup(it) === 'utility').map((it) => this._itemName(it));
+    const armorText = data.armor >= 100
+      ? (data.helmet ? 'KEVLAR + HELMET' : 'KEVLAR')
+      : data.armor > 0 ? `KEVLAR ${data.armor}%` : 'NONE';
+    const slot = (label, value) => `<div class="kit-slot"><i>${label}</i><b class="${value ? '' : 'is-empty'}">${esc(value || 'NONE')}</b></div>`;
+    el.innerHTML = `
+      <div class="kit-head">YOUR KIT <span>${esc((TEAM_INFO[data.team || this.state.team] || TEAM_INFO.T).singular)}</span></div>
+      <div class="kit-grid">
+        ${slot('PRIMARY', primary ? this._itemName(primary) : '')}
+        ${slot('SECONDARY', secondary ? this._itemName(secondary) : '')}
+        ${slot('ARMOR', data.armor > 0 ? armorText : '')}
+        ${slot('UTILITY', grenades.length ? grenades.slice(0, 2).join(' · ') : '')}
+      </div>
+    `;
   }
 
   _renderBuyDetail() {
@@ -2012,7 +2261,7 @@ export class GameUI {
         <div class="loadout-row"><span>FUNDS</span><b>${esc(formatMoney(data.money))}</b></div>
         <div class="loadout-row"><span>ARMOR</span><b class="${data.armor > 0 ? 'is-on' : 'is-off'}">${esc(armorText)}</b></div>
         <div class="loadout-row"><span>HELMET</span><b class="${data.helmet ? 'is-on' : 'is-off'}">${data.helmet ? 'EQUIPPED' : 'NONE'}</b></div>
-        <div class="loadout-row"><span>DEFUSE KIT</span><b class="${data.kit ? 'is-on' : 'is-off'}">${data.kit ? 'EQUIPPED' : 'NONE'}</b></div>
+        ${(data.team || this.state.team) === 'CT' ? `<div class="loadout-row"><span>DEFUSE KIT</span><b class="${data.kit ? 'is-on' : 'is-off'}">${data.kit ? 'EQUIPPED' : 'NONE'}</b></div>` : ''}
         ${data.slotsLeft != null ? `<div class="loadout-row"><span>SLOTS LEFT</span><b>${esc(data.slotsLeft)}</b></div>` : ''}
         ${data.grenadeCount != null ? `<div class="loadout-row"><span>GRENADES</span><b>${esc(data.grenadeCount)}</b></div>` : ''}
         <div class="loadout-row"><span>OWNED</span><b>${esc(ownedSummary)}</b></div>

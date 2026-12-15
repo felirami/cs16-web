@@ -595,15 +595,28 @@
         </header>
         <nav class="buy-tabs" id="buy-tabs" role="tablist" aria-label="Buy categories"></nav>
         <div class="buy-body">
-          <div class="buy-grid-wrap" id="buy-grid-wrap">
-            <div class="buy-grid" id="buy-grid" role="group" aria-label="Buy items"></div>
+          <div class="buy-grid-col">
+            <div class="buy-grid-wrap" id="buy-grid-wrap">
+              <div class="buy-grid" id="buy-grid" role="group" aria-label="Buy items"></div>
+            </div>
+            <section class="buy-quick" id="buy-quick" aria-label="Quick buy">
+              <header class="quick-head">
+                <span class="quick-kicker"><svg aria-hidden="true"><use href="#i-target" /></svg>QUICK BUY</span>
+                <span class="quick-note" id="buy-quick-note"></span>
+              </header>
+              <div class="quick-chips" id="buy-quick-chips"></div>
+            </section>
+            <section class="buy-kit" id="buy-kit" aria-label="Your current kit"></section>
           </div>
-          <aside class="buy-detail" id="buy-detail" aria-live="polite"></aside>
+          <div class="buy-detail" id="buy-detail" aria-live="polite"></div>
         </div>
         <footer class="buy-foot">
           <div class="buy-foot-hints">
             <span><b>CLICK</b> BUY</span>
             <span><b>HOVER</b> INTEL</span>
+            <span><b>1–8</b> TABS</span>
+            <span><b>↑↓←→</b> NAVIGATE</span>
+            <span><b>ENTER</b> BUY</span>
             <span><b class="key-token">[B]</b> CLOSE</span>
           </div>
           <div class="buy-foot-note">LOADOUT RESETS ON ROUND END</div>
