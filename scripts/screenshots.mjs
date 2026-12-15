@@ -206,11 +206,20 @@ async function main() {
   await capture(page, 'buy');
   await page.evaluate(() => {
     const c = window.__cs16;
-    // game.closeBuy() leaves paused set (only the UI path resumes), so resume explicitly.
-    c.closeBuyFlow();
+    // game.closeBuy() leaves paused set (only the UI path resumes), so resume explicitly with
+    // forcePlay(). Not closeBuyFlow(): it requests pointer lock, whose rejected/late promise or
+    // 550 ms fallback timer calls fallbackToPause() asynchronously and freezes later steps.
+    c.game.closeBuy();
     c.forcePlay();
     c.stepSim(0.3, 1 / 30);
-    if (c.game.paused) throw new Error('game still paused after closing the buy menu');
+  });
+  // A deferred pointer-lock fallback would pause the game well after the evaluate above; wait past
+  // that window so a frozen round fails here instead of silently producing empty screenshots.
+  await page.waitForTimeout(700);
+  await page.evaluate(() => {
+    const c = window.__cs16;
+    if (c.game.paused) throw new Error('game paused after closing the buy menu');
+    c.stepSim(0.3, 1 / 30);
   });
 
   await page.evaluate(() => {
