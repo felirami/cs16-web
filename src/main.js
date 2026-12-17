@@ -261,7 +261,11 @@ function boot() {
   }
   window.addEventListener('resize', onResize);
 
-  // Initial volume from the menu defaults.
+  // The UI restores saved preferences on boot, so seed the game + audio from it.
+  game.settings.team = ui.state.team;
+  game.settings.difficulty = ui.state.difficulty;
+  game.settings.sensitivity = ui.state.sensitivity;
+  game.settings.volume = ui.state.volume;
   audio.setMasterVolume(game.settings.volume);
 
   // Show the menu cleanly (the markup already starts there, but this also makes
