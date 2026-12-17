@@ -1,0 +1,39 @@
+{
+  "$schema": "https://api.capy.ai/schemas/setup.v1.json",
+  "format_version": 1,
+  "scripts": {
+    "initialize": "set -euo pipefail\n\nnode -e 'const major = Number(process.versions.node.split(\".\")[0]); if (major < 18) { console.error(\"node \" + process.versions.node + \" is below this repository engines.node requirement of 18\"); process.exit(1); }'\n\nnpm ci --no-audit --no-fund\n\nif ! /usr/bin/chromium --version >/dev/null 2>&1; then\n  ./node_modules/.bin/playwright-core install --with-deps chromium\n  sudo ln -sf \"$(node --input-type=module -e 'import { chromium } from \"playwright-core\"; console.log(chromium.executablePath())')\" /usr/bin/chromium\nfi\n\nnode --input-type=module -e '\nimport { chromium } from \"playwright-core\";\nconst browser = await chromium.launch({\n  executablePath: \"/usr/bin/chromium\",\n  headless: true,\n  args: [\"--use-angle=swiftshader\", \"--enable-unsafe-swiftshader\"],\n});\nconst page = await browser.newPage();\nawait page.goto(\"data:text/html,<canvas id=c></canvas>\");\nconst webgl = await page.evaluate(() => !!document.getElementById(\"c\").getContext(\"webgl2\"));\nawait browser.close();\nif (!webgl) {\n  console.error(\"chromium launched but WebGL2 is unavailable; the e2e harness would fail\");\n  process.exit(1);\n}\nconsole.log(\"chromium ready with WebGL2 for npm run test:e2e\");\n'\n\nnpm run build\n\ninput_hash() {\n  if command -v sha256sum >/dev/null 2>&1; then\n    cat package.json package-lock.json | sha256sum | cut -d' ' -f1\n  else\n    cat package.json package-lock.json | shasum -a 256 | cut -d' ' -f1\n  fi\n}\n\ninput_hash > node_modules/.capy-setup-stamp\n",
+    "refresh": "set -euo pipefail\n\ninput_hash() {\n  if command -v sha256sum >/dev/null 2>&1; then\n    cat package.json package-lock.json | sha256sum | cut -d' ' -f1\n  else\n    cat package.json package-lock.json | shasum -a 256 | cut -d' ' -f1\n  fi\n}\n\nstamp=node_modules/.capy-setup-stamp\ncurrent=\"$(input_hash)\"\n\nif [ ! -f \"$stamp\" ] || [ \"$(cat \"$stamp\")\" != \"$current\" ]; then\n  npm ci --no-audit --no-fund\n  input_hash > \"$stamp\"\nfi\n"
+  },
+  "timeouts": {
+    "initialize": 1200,
+    "refresh": 180
+  },
+  "startup": [
+    {
+      "name": "web",
+      "command": "npm run dev -- --port 5173 --strictPort",
+      "port": 5173,
+      "timeout": 120
+    }
+  ],
+  "commands": [
+    {
+      "name": "test",
+      "command": "npm test",
+      "icon": "task"
+    },
+    {
+      "name": "build",
+      "command": "npm run build"
+    },
+    {
+      "name": "test:e2e",
+      "command": "npm run test:e2e"
+    },
+    {
+      "name": "screenshots",
+      "command": "npm run screenshots"
+    }
+  ]
+}
