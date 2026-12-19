@@ -10,10 +10,10 @@ import {
   addBoxBase,
   addCylinder,
   addCylinderC,
-  addSphere,
   addPlane,
 } from './geo.js';
 import { BOMBSITES } from './plan.js';
+import { addStall } from './market.js';
 
 
 function mulberry32(a) {
@@ -315,59 +315,6 @@ function addPlanter(b, p) {
   // short trunk
   addCylinder(b, 'trunk', x, 0.68, z, 0.075, 0.1, 1.15, { radialSeg: 8 });
   addPalmCrown(b, x, 1.86, z, { scale: 0.82, rng, fronds: 8 });
-}
-
-/* ------------------------------------------------------------------------- */
-/* Market stall (T spawn)                                                     */
-/* ------------------------------------------------------------------------- */
-
-function addStall(b, p) {
-  const { x, z, w, d } = p;
-  const x0 = x - w / 2;
-  const x1 = x + w / 2;
-  const z0 = z - d / 2;
-  const z1 = z + d / 2;
-  // legs
-  for (const lx of [x0 + 0.12, x1 - 0.12]) {
-    for (const lz of [z0 + 0.1, z1 - 0.1]) {
-      addBoxBase(b, 'woodDark', lx, 0, lz, 0.09, 0.9, 0.09);
-    }
-  }
-  // table top + striped cloth + front valance
-  addBoxBase(b, 'wood', x, 0.9, z, w, 0.08, d);
-  addBoxBase(b, 'awningRed', x, 0.98, z, w + 0.04, 0.035, d + 0.04);
-  addBox(b, 'awningRed', x, 0.84, z0 - 0.015, w + 0.04, 0.28, 0.03);
-  // cross braces
-  addBoxBase(b, 'woodDark', x, 0.28, z0 + 0.12, w - 0.2, 0.07, 0.06);
-  addBoxBase(b, 'woodDark', x, 0.28, z1 - 0.12, w - 0.2, 0.07, 0.06);
-
-  // produce trays + fruit + spice bowls
-  const trayZ = z - 0.12;
-  const tray = (tx, mat) => {
-    addBoxBase(b, 'wood', tx, 1.015, trayZ, 0.68, 0.12, 0.48);
-    addBoxBase(b, mat, tx, 1.08, trayZ, 0.6, 0.07, 0.4);
-  };
-  tray(x - 0.82, 'fruitOrange');
-  tray(x + 0.12, 'fruitGreen');
-  // fruit domes: small spheres on the trays
-  const rng = mulberry32(9001);
-  for (let i = 0; i < 7; i++) {
-    addSphere(b, 'fruitOrange', x - 0.82 + (rng() - 0.5) * 0.46, 1.19 + rng() * 0.03, trayZ + (rng() - 0.5) * 0.28, 0.085, { wSeg: 7, hSeg: 5 });
-  }
-  for (let i = 0; i < 7; i++) {
-    addSphere(b, 'fruitGreen', x + 0.12 + (rng() - 0.5) * 0.46, 1.19 + rng() * 0.03, trayZ + (rng() - 0.5) * 0.28, 0.078, { wSeg: 7, hSeg: 5 });
-  }
-  // spice bowls on the right
-  addCylinder(b, 'terracotta', x + 0.86, 1.015, trayZ + 0.06, 0.17, 0.13, 0.13, { radialSeg: 12 });
-  addCylinder(b, 'spiceRed', x + 0.86, 1.11, trayZ + 0.06, 0.145, 0.145, 0.06, { radialSeg: 12 });
-  addCylinder(b, 'terracotta', x + 0.86, 1.015, trayZ - 0.26, 0.14, 0.11, 0.11, { radialSeg: 12 });
-  addCylinder(b, 'spiceYellow', x + 0.86, 1.1, trayZ - 0.26, 0.12, 0.12, 0.055, { radialSeg: 12 });
-  // hanging lantern off the front pole
-  addBox(b, 'metal', x + 1.18, 2.42, z0 + 0.14, 0.04, 0.04, 0.34);
-  addBox(b, 'metal', x + 1.18, 2.24, z0 + 0.3, 0.03, 0.34, 0.03);
-  addBox(b, 'metal', x + 1.18, 2.05, z0 + 0.3, 0.2, 0.05, 0.2);
-  addBox(b, 'lanternGlow', x + 1.18, 1.9, z0 + 0.3, 0.14, 0.24, 0.14);
-  addBox(b, 'metal', x + 1.18, 1.77, z0 + 0.3, 0.17, 0.04, 0.17);
 }
 
 /* ------------------------------------------------------------------------- */

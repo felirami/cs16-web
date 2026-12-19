@@ -30,6 +30,7 @@ import {
 const DEG2RAD = Math.PI / 180;
 const TAU = Math.PI * 2;
 const BOMB_DEF = { name: 'C4', armorPenetration: 0.4, killReward: 0, id: 'c4' };
+const DEFUSE_START_RANGE = 2.45;
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _c = new THREE.Vector3();
@@ -175,6 +176,8 @@ export class Game {
       crouchAmount: 0,
       eyeHeightCurrent: CONFIG.eyeHeight,
       onGround: true,
+      jumpUntil: -1,
+      groundedUntil: -1,
       kills: 0,
       deaths: 0,
       money: CONFIG.startMoney,
@@ -308,6 +311,7 @@ export class Game {
     this.human.crouchAmount = 0;
     this.human.eyeHeightCurrent = CONFIG.eyeHeight;
     this.human.onGround = true;
+    this.human.jumpUntil = this.human.groundedUntil = -1;
     this._freshInventory();
 
     this._uiCache = {};
@@ -489,6 +493,7 @@ export class Game {
     h.crouchAmount = 0;
     h.eyeHeightCurrent = CONFIG.eyeHeight;
     h.onGround = true;
+    h.jumpUntil = h.groundedUntil = -1;
     h.hasBomb = h.team === 'T';
     h.stepMeter = 0;
     h.stepTimer = 0;
@@ -1324,6 +1329,12 @@ export class Game {
     return `Spectating ${t.name}  ·  click or scroll to switch`;
   }
 
+  _defuseDuration() {
+    return this.human.kit
+      ? WEAPONS.c4?.defuseKitTime || CONFIG.bombDefuseKitTime
+      : WEAPONS.c4?.defuseTime || CONFIG.bombDefuseTime;
+  }
+
   _updateHumanActions(dt) {
     const h = this.human;
     const inp = this.input;
@@ -1375,18 +1386,14 @@ export class Game {
     // Counter-Terrorist: defuse has priority when near the bomb.
     if (h.team === 'CT' && this.bombPlanted && this.bombPos) {
       const d = Math.hypot(h.pos.x - this.bombPos.x, h.pos.z - this.bombPos.z);
-      if (d <= 2.45) {
+      if (d <= DEFUSE_START_RANGE) {
         if (this.ws && this.ws.kind === 'gun' && this.ws.reloading) {
           this.ws.reloading = false;
           this.ws.reloadEndAt = 0;
         }
         this._setScopeLevel(0, true);
-        const duration = h.kit
-          ? c4?.defuseKitTime || CONFIG.bombDefuseKitTime
-          : c4?.defuseTime || CONFIG.bombDefuseTime;
-        this.action = { type: 'defuse', progress: 0, duration };
+        this.action = { type: 'defuse', progress: 0, duration: this._defuseDuration() };
         this.audio.defuseStart();
-        this._uiCache.ability = null;
         return;
       }
     }
@@ -1435,11 +1442,13 @@ export class Game {
       lerp(1, CONFIG.crouchSpeedFactor, h.crouchAmount);
 
     if (h.onGround) {
-      const tx = wish.x * maxSpeed;
-      const tz = wish.z * maxSpeed;
-      const accel = CONFIG.groundAccel;
-      h.vel.x = approach(h.vel.x, tx, accel * dt);
-      h.vel.z = approach(h.vel.z, tz, accel * dt);
+      const vx = wish.x * maxSpeed - h.vel.x;
+      const vz = wish.z * maxSpeed - h.vel.z;
+      const braking = !moving || h.vel.x * wish.x + h.vel.z * wish.z < 0;
+      const delta = (braking ? CONFIG.groundBrake : CONFIG.groundAccel) * dt;
+      const fraction = delta / Math.max(delta, Math.hypot(vx, vz), Number.EPSILON);
+      h.vel.x += vx * fraction;
+      h.vel.z += vz * fraction;
     } else if (moving) {
       // Limited air control, preserving jump momentum.
       const add = CONFIG.airAccel * dt;
@@ -1459,7 +1468,14 @@ export class Game {
     }
 
     // Jump.
-    if (inp.wasPressed('Space') && h.onGround && this.phase === 'live' && !this.action) {
+    if (h.onGround) h.groundedUntil = this.time + CONFIG.ledgeGrace;
+    if (!h.alive || this.phase !== 'live' || this.action) {
+      h.jumpUntil = -1;
+    } else if (inp.wasPressed('Space')) {
+      h.jumpUntil = this.time + CONFIG.jumpBuffer;
+    }
+    if (this.time <= h.jumpUntil && this.time <= h.groundedUntil) {
+      h.jumpUntil = h.groundedUntil = -1;
       h.vel.y = CONFIG.jumpSpeed;
       h.onGround = false;
     }
@@ -2825,10 +2841,8 @@ export class Game {
     // Counter-Terrorists near a planted bomb.
     if (h.team === 'CT' && this.bombPlanted && this.bombPos) {
       const d = Math.hypot(h.pos.x - this.bombPos.x, h.pos.z - this.bombPos.z);
-      if (d <= 2.6) {
-        return h.kit
-          ? 'Hold [E] to defuse the bomb · 5s with kit'
-          : 'Hold [E] to defuse the bomb · 10s';
+      if (!this.action && h.onGround && d <= DEFUSE_START_RANGE && this.bombTimeLeft >= this._defuseDuration()) {
+        return `Hold [E] to defuse · ${this._defuseDuration()}s${h.kit ? ' with kit' : ''}`;
       }
     }
     if (h.team === 'T') {
@@ -2856,10 +2870,18 @@ export class Game {
     if (this.phase === 'freeze') {
       return `Buy your gear with [B]. ${pre}.`;
     }
-    if (this.bombPlanted) {
-      return h.team === 'CT'
-        ? 'Bomb planted — push in and defuse it before it detonates.'
-        : 'Bomb planted — hold the site until it detonates.';
+    if (this.bombPlanted && this.bombPos) {
+      const distance = Math.hypot(h.pos.x - this.bombPos.x, h.pos.z - this.bombPos.z);
+      const target = `${this.bombSite} · ${Math.round(distance)} m`;
+      if (h.team === 'T') return `Protect ${target} — stop the defuse`;
+      if (this.action?.type === 'defuse') {
+        return this.bombTimeLeft < this.action.duration - this.action.progress
+          ? 'Not enough time — release [E] and retreat'
+          : 'Keep holding [E] to finish';
+      }
+      const duration = this._defuseDuration();
+      if (this.bombTimeLeft < duration) return `Too late for a ${duration}s defuse — move away from ${this.bombSite}`;
+      return distance <= DEFUSE_START_RANGE ? null : `Retake ${target} · ${duration}s to defuse`;
     }
     if (h.team === 'T') {
       if (this.inv.c4) {
@@ -2980,7 +3002,7 @@ export class Game {
     // Bomb banner.
     let bombBanner = null;
     if (this.phase === 'live') {
-      if (this.bombPlanted) bombBanner = `BOMB PLANTED — ${formatTime(this.bombTimeLeft)}`;
+      if (this.bombPlanted) bombBanner = `BOMB PLANTED AT ${this.bombSite} — ${formatTime(this.bombTimeLeft)}`;
       else if (this.bombDroppedPos && this.human.team === 'T') {
         bombBanner = 'C4 DROPPED — RECOVER THE BOMB';
       }
@@ -3775,10 +3797,4 @@ export class Game {
       isLocal: false,
     });
   }
-}
-
-function approach(current, target, maxDelta) {
-  if (current < target) return Math.min(current + maxDelta, target);
-  if (current > target) return Math.max(current - maxDelta, target);
-  return target;
 }
