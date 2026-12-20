@@ -2829,11 +2829,6 @@ export class Game {
     if (this._uiCache) this._uiCache.weaponKey = `${ws.kind}:${ws.id}`;
   }
 
-  _buyHintText() {
-    const can = this.canBuyNow();
-    return can.ok ? '[B] BUY MENU' : null;
-  }
-
   _abilityText() {
     const h = this.human;
     if (!h.alive || this.phase !== 'live') return null;
@@ -2962,10 +2957,13 @@ export class Game {
     }
 
     // Hints / prompts.
-    const buyHint = this._buyHintText();
+    const buyCan = this.canBuyNow();
+    const buyHint = buyCan.ok
+      ? (buyCan.closing ? `[B] BUY MENU · ${formatTime(this.buyTimeRemaining)}` : '[B] BUY MENU')
+      : null;
     if (cache.buyHint !== buyHint) {
       cache.buyHint = buyHint;
-      this.ui.setBuyHint(buyHint);
+      this.ui.setBuyHint(buyHint, { closing: !!buyCan.closing });
     }
     const ability = this._abilityText();
     if (cache.ability !== ability) {
@@ -3069,7 +3067,7 @@ export class Game {
     if (this.phase === 'live') {
       if (this.buyTimeRemaining <= 0) return { ok: false, reason: 'The buy window has closed' };
       if (!this.world.inBuyZone(h.team, h.pos)) return { ok: false, reason: 'You must be in the buy zone to buy' };
-      return { ok: true };
+      return { ok: true, closing: this.buyTimeRemaining <= 10 };
     }
     return { ok: false, reason: '' };
   }
