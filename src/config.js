@@ -37,7 +37,10 @@ export const CONFIG = {
   walkFactor: 0.52,
   crouchSpeedFactor: 0.48,
   airAccel: 7.0,
-  groundAccel: 48.0,
+  groundAccel: 72.0,
+  groundBrake: 100.0,
+  jumpBuffer: 0.09,
+  ledgeGrace: 0.065,
   friction: 10.0,
 
   // Camera
