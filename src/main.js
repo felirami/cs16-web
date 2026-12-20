@@ -8,6 +8,7 @@ import { FX } from './fx.js';
 import { ViewModel } from './viewmodel.js';
 import { AudioSys } from './audio.js';
 import { Input } from './input.js';
+import { bindPointerLock } from './pointer-lock.js';
 import { GameUI } from './ui.js';
 import { Game } from './game.js';
 
@@ -133,46 +134,7 @@ function boot() {
   });
 
   // ---------------------------------------------------------------- pointer lock
-  let lockFallbackTimer = 0;
-  let lastUnlockAt = 0;
-
-  function fallbackToPause() {
-    if (document.pointerLockElement === canvas) return;
-    if (!game) return;
-    if (game.phase === 'menu' || game.phase === 'matchEnd') return;
-    if (game.buyOpen) return;
-    input.enabled = false;
-    game.setPaused(true);
-    if (!ui.state.pauseOpen) ui.openPause();
-  }
-
-  function requestLock() {
-    if (!game) return;
-    // Pointer-lock requests always originate from a user gesture; use the
-    // opportunity to make sure a suspended AudioContext wakes up.
-    audio.unlock();
-    if (document.pointerLockElement === canvas) {
-      input.enabled = true;
-      game.setPaused(false);
-      ui.closePause();
-      return;
-    }
-    if (window.clearTimeout) window.clearTimeout(lockFallbackTimer);
-    let promise = null;
-    try {
-      promise = canvas.requestPointerLock();
-    } catch (err) {
-      promise = null;
-    }
-    if (promise && typeof promise.catch === 'function') {
-      promise.catch(() => {
-        fallbackToPause();
-      });
-    }
-    lockFallbackTimer = window.setTimeout(() => {
-      if (document.pointerLockElement !== canvas) fallbackToPause();
-    }, 550);
-  }
+  const { requestLock, canResume } = bindPointerLock({ canvas, game, input, ui, audio });
 
   function closeBuyFlow() {
     if (!game || !game.buyOpen) return;
@@ -180,33 +142,10 @@ function boot() {
     requestLock();
   }
 
-  document.addEventListener('pointerlockchange', () => {
-    const locked = document.pointerLockElement === canvas;
-    if (locked) {
-      window.clearTimeout(lockFallbackTimer);
-      input.enabled = true;
-      game.setPaused(false);
-      ui.closePause();
-      return;
-    }
-    input.enabled = false;
-    lastUnlockAt = performance.now();
-    if (game) game.onInputSuspended();
-    if (!game) return;
-    if (game.buyOpen) return;
-    if (game.phase === 'menu' || game.phase === 'matchEnd') return;
-    game.setPaused(true);
-    if (!ui.state.pauseOpen) ui.openPause();
-  });
-
-  document.addEventListener('pointerlockerror', () => {
-    fallbackToPause();
-  });
-
   window.addEventListener(
     'keydown',
     (e) => {
-      if (!game) return;
+      if (!game || e.repeat || e.isComposing) return;
       // The buy menu is mouse-driven and releases pointer lock; B / Escape close it.
       if (game.buyOpen) {
         if (e.code === 'KeyB' || e.code === 'Escape') {
@@ -230,7 +169,7 @@ function boot() {
         game.paused &&
         game.phase !== 'menu' &&
         game.phase !== 'matchEnd' &&
-        performance.now() - lastUnlockAt > 350
+        canResume()
       ) {
         // Escape on the pause screen (or after a failed lock) resumes play.
         e.preventDefault();

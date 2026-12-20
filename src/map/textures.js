@@ -11,6 +11,7 @@
  * signs, decals) keep 0..1 UVs.
  */
 import * as THREE from 'three';
+import { makeMosaic } from './courtyards.js';
 
 /* ------------------------------------------------------------------------- */
 /* Small utilities                                                           */
@@ -2123,6 +2124,8 @@ export function buildTextures() {
   t.tunnelBrick = tex(makeTunnelBrick());
   t.tunnelStone = tex(makeTunnelStone());
   t.stoneTrim = tex(makeStoneTrim());
+  t.tileEast = tex(makeMosaic('#99442a', '#edab50'));
+  t.tileWest = tex(makeMosaic('#175860', '#58bab0'));
   t.roofTile = tex(makeRoofTile());
   // wood & crates
   t.wood = tex(makeWood());

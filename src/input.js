@@ -16,19 +16,18 @@ export class Input {
     document.addEventListener('keydown', (e) => {
       if (!this.enabled) return;
       const t = e.target;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+      if (e.isComposing || t?.isContentEditable || t?.matches?.('input, textarea, select')) return;
       if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Slash' || e.code === 'Quote') {
         e.preventDefault();
       }
-      if (!this.keys.has(e.code)) {
+      if (!e.repeat && !this.keys.has(e.code)) {
         this.keys.add(e.code);
         this.pressedKeys.add(e.code);
       }
     });
 
     document.addEventListener('keyup', (e) => {
-      this.keys.delete(e.code);
-      if (this.enabled) this.releasedKeys.add(e.code);
+      if (this.keys.delete(e.code) && this.enabled) this.releasedKeys.add(e.code);
     });
 
     document.addEventListener('mousemove', (e) => {
@@ -36,9 +35,8 @@ export class Input {
       // Pointer-locked movement is reported as movementX/Y. Filter absurd browser spikes.
       const mx = Number.isFinite(e.movementX) ? e.movementX : 0;
       const my = Number.isFinite(e.movementY) ? e.movementY : 0;
-      if (Math.abs(mx) > 800 || Math.abs(my) > 800) return;
-      this.mouseDX += mx;
-      this.mouseDY += my;
+      if (Math.abs(mx) <= 800) this.mouseDX += mx;
+      if (Math.abs(my) <= 800) this.mouseDY += my;
     });
 
     document.addEventListener('mousedown', (e) => {
@@ -50,8 +48,7 @@ export class Input {
     });
 
     document.addEventListener('mouseup', (e) => {
-      this.buttons.delete(e.button);
-      if (this.enabled) this.releasedButtons.add(e.button);
+      if (this.buttons.delete(e.button) && this.enabled) this.releasedButtons.add(e.button);
     });
 
     document.addEventListener('contextmenu', (e) => {

@@ -603,6 +603,10 @@ export class GameUI {
     });
 
     this._on(this._q('deploy-btn'), 'click', () => this._deploy());
+    this._on(this._q('menu-reset'), 'click', () => {
+      this._setSensitivity(DEFAULT_STATE.sensitivity, true);
+      this._setVolume(DEFAULT_STATE.volume, true);
+    });
 
     const sliderPairs = [
       ['menu-sensitivity', 'sensitivity'],
@@ -708,7 +712,7 @@ export class GameUI {
       const menu = this._q('menu');
       if (!menu || menu.hidden) return;
       const target = e.target;
-      if (target && target.closest && target.closest('input, textarea, select')) return;
+      if (target && target.closest && target.closest('button, input, textarea, select')) return;
       e.preventDefault();
       this._deploy();
     });
@@ -1057,6 +1061,7 @@ export class GameUI {
     const parts = raw.split(/\s+[—–-]\s+/);
     const tail = parts.length > 1 ? parts.slice(1).join(' — ').trim() : '';
     const clockLike = parts.length > 1 && /^\d{1,2}:\d{2}$/.test(tail);
+    el.classList.toggle('is-recovery', raw.startsWith('C4 DROPPED'));
     if (label && clock) {
       if (clockLike) {
         setText(label, parts[0]);
@@ -1192,6 +1197,7 @@ export class GameUI {
     // Keep textContent identical to the lead's string, but highlight [X] tokens
     // (the objective/help copy embeds keys like "[B]") and preserve newlines.
     el.innerHTML = formatKeyTokens(String(text).replace(/\r\n/g, '\n').trim());
+    el.classList.toggle('is-retreat', /^(too late|not enough time)\b/i.test(String(text)));
     el.hidden = false;
   }
 

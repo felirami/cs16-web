@@ -7,6 +7,8 @@
   <meta name="description" content="CS 1.6 // WEB — an original, fan-made browser tactical FPS tribute on de_dust2 built with Three.js. Unofficial fan-made tribute · Not affiliated with Valve." />
   <title>CS 1.6 // WEB — de_dust2 · Fan-made Three.js tribute</title>
   <link rel="stylesheet" href="/src/styles.css" />
+  <link rel="stylesheet" href="/src/menu.css" />
+  <link rel="stylesheet" href="/src/round-hud.css" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%230b0c0f'/%3E%3Ccircle cx='16' cy='16' r='8' fill='none' stroke='%23d9b36c' stroke-width='2'/%3E%3Cpath d='M16 4v7M16 21v7M4 16h7M21 16h7' stroke='%23d9b36c' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='2' fill='%23e5543c'/%3E%3C/svg%3E" />
 </head>
 <body>
@@ -240,17 +242,17 @@
       </div>
 
       <!-- bottom-center stack: ability prompt, action progress, hint -->
-      <div id="ability-prompt" class="ability-prompt" hidden role="status"></div>
-
-      <div id="action-progress" class="action-progress" hidden role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Action progress">
-        <div class="action-head">
-          <span class="action-label" id="action-label">PLANTING C4</span>
-          <span class="action-pct" id="action-pct">0%</span>
+      <div class="objective-stack">
+        <div id="ability-prompt" class="ability-prompt" hidden role="status"></div>
+        <div id="action-progress" class="action-progress" hidden role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Action progress">
+          <div class="action-head">
+            <span class="action-label" id="action-label">PLANTING C4</span>
+            <span class="action-pct" id="action-pct">0%</span>
+          </div>
+          <div class="action-track"><i id="action-fill"></i></div>
         </div>
-        <div class="action-track"><i id="action-fill"></i></div>
+        <div id="hint" class="hint" hidden></div>
       </div>
-
-      <div id="hint" class="hint" hidden></div>
 
       <!-- full-screen feedback layers -->
       <div id="damage-vignette" class="damage-vignette" aria-hidden="true"></div>
@@ -399,7 +401,7 @@
           </div>
           <div class="menu-top-right">
             <span class="status-pill"><i class="live-dot"></i> OFFLINE READY</span>
-            <span class="menu-top-meta">DE_DUST2 · 5V5 · THREE.JS</span>
+            <span class="menu-top-meta">KEYBOARD + MOUSE</span>
           </div>
         </header>
 
@@ -408,13 +410,13 @@
             <div class="menu-hero">
               <div class="hero-eyebrow">
                 <span class="eyebrow-line" aria-hidden="true"></span>
-                ORIGINAL TACTICAL FPS <span class="eyebrow-slash">//</span> BUILD 1.6
+                SINGLE PLAYER <span class="eyebrow-slash">//</span> BOT MATCH
               </div>
               <h1 class="hero-title" aria-label="Counter-Strike 1.6 Web">
                 <span class="hero-line hero-line--1">COUNTER-STRIKE</span>
                 <span class="hero-line hero-line--2"><span class="hero-ver">1.6</span><span class="hero-slash" aria-hidden="true">//</span><span class="hero-web">WEB</span></span>
               </h1>
-              <p class="hero-sub"><span class="hero-sub-map">de_dust2</span> · 5v5 · Fan-made Three.js tribute</p>
+              <p class="hero-sub"><span class="hero-sub-map">de_dust2</span> · 5v5 · Bomb defusal</p>
             </div>
 
             <div class="menu-section">
@@ -422,7 +424,6 @@
                 <span class="section-index">01</span>
                 <span class="section-title">Choose your side</span>
                 <span class="section-rule" aria-hidden="true"></span>
-                <span class="section-note">5V5 BOMB DEFUSAL</span>
               </div>
               <div class="team-cards" id="team-cards" role="group" aria-label="Team selection">
                 <button class="team-card team-card--t is-selected" id="team-card-t" data-team="T" type="button" aria-pressed="true">
@@ -435,11 +436,11 @@
                     </span>
                     <span class="team-id">
                       <b class="team-name">TERRORISTS</b>
-                      <small class="team-role">INSURGENT CELL // OFFENSE</small>
+                      <small class="team-role">Attack</small>
                     </span>
                     <span class="team-radio" aria-hidden="true"><i></i></span>
                   </span>
-                  <span class="team-desc">Plant the C4 at bombsite A or B, then hold the site until the clock runs out.</span>
+                  <span class="team-desc">At A or B, press 5 for C4 and hold E to plant. Guard it until it detonates.</span>
                   <span class="team-card-foot">
                     <span class="team-kit">GLOCK-18 · KNIFE · C4</span>
                     <span class="team-state">SELECTED</span>
@@ -457,13 +458,13 @@
                     </span>
                     <span class="team-id">
                       <b class="team-name">COUNTER-TERRORISTS</b>
-                      <small class="team-role">TACTICAL UNIT // DEFENSE</small>
+                      <small class="team-role">Defend</small>
                     </span>
                     <span class="team-radio" aria-hidden="true"><i></i></span>
                   </span>
-                  <span class="team-desc">Defend both bombsites, retake the plant and cut the wires before detonation.</span>
+                  <span class="team-desc">Protect A and B. If the bomb is planted, stand beside it and hold E to defuse.</span>
                   <span class="team-card-foot">
-                    <span class="team-kit">USP · KNIFE · DEFUSE KIT</span>
+                    <span class="team-kit">USP · KNIFE</span>
                     <span class="team-state">SELECT</span>
                   </span>
                 </button>
@@ -474,7 +475,7 @@
               <div class="menu-section menu-section--difficulty">
                 <div class="section-head">
                   <span class="section-index">02</span>
-                  <span class="section-title">Threat level</span>
+                  <span class="section-title">Bot difficulty</span>
                   <span class="section-rule" aria-hidden="true"></span>
                 </div>
                 <div class="seg-control" id="difficulty-group" role="group" aria-label="Difficulty">
@@ -482,18 +483,19 @@
                   <button class="seg-btn is-active" type="button" data-difficulty="normal" aria-pressed="true">NORMAL</button>
                   <button class="seg-btn" type="button" data-difficulty="hard" aria-pressed="false">HARD</button>
                 </div>
-                <p class="field-note" id="difficulty-note">Standard CS 1.6 bot reflexes and accuracy.</p>
+                <p class="field-note" id="difficulty-note" aria-live="polite">Standard CS 1.6 bot reflexes and accuracy.</p>
               </div>
 
               <div class="menu-section menu-section--settings">
                 <div class="section-head">
                   <span class="section-index">03</span>
-                  <span class="section-title">Calibration</span>
+                  <span class="section-title">Settings</span>
                   <span class="section-rule" aria-hidden="true"></span>
+                  <button id="menu-reset" type="button" aria-label="Reset mouse sensitivity and volume to defaults">Reset</button>
                 </div>
                 <div class="slider-field">
                   <div class="slider-head">
-                    <label for="menu-sensitivity">Sensitivity</label>
+                    <label for="menu-sensitivity">Mouse sensitivity</label>
                     <output for="menu-sensitivity" id="menu-sensitivity-out">1.20</output>
                   </div>
                   <input id="menu-sensitivity" class="range" type="range" min="0.2" max="4" step="0.05" value="1.2" autocomplete="off" />
@@ -509,15 +511,16 @@
             </div>
 
             <div class="deploy-row">
-              <button id="deploy-btn" class="btn btn-primary btn-deploy" type="button">
+              <button id="deploy-btn" class="btn btn-primary btn-deploy" type="button" aria-describedby="menu-input-note">
                 <span class="deploy-label">DEPLOY</span>
                 <span class="deploy-enter"><kbd>ENTER</kbd></span>
                 <svg class="deploy-arrow" aria-hidden="true"><use href="#i-arrow" /></svg>
               </button>
+              <span id="menu-input-note">Keyboard and mouse required · Esc to pause</span>
               <div class="deploy-meta">
                 <span class="deploy-meta-row"><i>SIDE</i><b id="menu-team-summary">TERRORISTS</b></span>
-                <span class="deploy-meta-row"><i>THREAT</i><b id="menu-difficulty-summary">NORMAL</b></span>
-                <span class="deploy-meta-row deploy-meta-row--muted"><i>INPUT</i><b>WASD + MOUSE</b></span>
+                <span class="deploy-meta-row"><i>BOTS</i><b id="menu-difficulty-summary">NORMAL</b></span>
+                <span class="deploy-meta-row deploy-meta-row--muted"><i>ESC</i><b>PAUSE &amp; SETTINGS</b></span>
               </div>
             </div>
           </div>
@@ -525,16 +528,21 @@
           <aside class="menu-col menu-col--side">
             <section class="tactical-panel brief-panel" aria-label="Mission brief">
               <div class="panel-head">
-                <span class="panel-kicker">MISSION BRIEF</span>
-                <span class="panel-meta">DE_DUST2 // 5V5</span>
+                <span class="panel-kicker">FIRST ROUND</span>
+                <span class="panel-meta">FIELD GUIDE</span>
               </div>
-              <p class="brief-lead">Two squads. One sun-baked town. No second chances until the round is over.</p>
+              <div class="mission-banner">
+                <svg aria-hidden="true" class="attack"><use href="#i-bomb" /></svg>
+                <svg aria-hidden="true" class="defend"><use href="#i-shield" /></svg>
+                <strong class="attack">Plant &amp; protect</strong>
+                <strong class="defend">Hold the sites</strong>
+              </div>
               <ul class="brief-list">
-                <li><span class="brief-index">01</span><div><b>PLANT OR DEFUSE</b><span>Attackers set the C4 at A or B. Defenders retake and cut the wires.</span></div></li>
-                <li><span class="brief-index">02</span><div><b>ELIMINATE THE SQUAD</b><span>Clear the enemy team to take the round and bank the reward.</span></div></li>
-                <li><span class="brief-index">03</span><div><b>WIN THE MATCH</b><span>Bank rounds, manage your economy and reach the round cap first.</span></div></li>
+                <li><span class="brief-index">01</span><div><b>Gear up</b><span>Press B at spawn to buy equipment. <span class="defend">A defuse kit halves the time to disarm.</span><span class="attack">You already carry the bomb.</span></span></div></li>
+                <li><span class="brief-index">02</span><div><b>Move with your squad</b><span>Use WASD to move and the mouse to aim. Stay in cover while reloading with R.</span></div></li>
+                <li class="attack"><span class="brief-index">03</span><div><b>Arm the bomb</b><span>At either site, select C4 with 5. Hold E until the bar fills, then stop the defuse.</span></div></li>
+                <li class="defend"><span class="brief-index">03</span><div><b>Retake the site</b><span>Once planted, the bomb must be defused even if all attackers are down. Hold E beside it.</span></div></li>
               </ul>
-              <div class="brief-tags" aria-hidden="true"><span>A SITE</span><span>LONG A</span><span>MID</span><span>CATWALK</span><span>B SITE</span><span>TUNNELS</span></div>
             </section>
 
             <section class="tactical-panel controls-panel" aria-label="Controls reference">
@@ -550,7 +558,7 @@
                 <div class="control"><span class="keys"><kbd>R</kbd></span><span>Reload</span></div>
                 <div class="control"><span class="keys"><kbd>1</kbd><kbd>–</kbd><kbd>5</kbd></span><span>Weapons</span></div>
                 <div class="control"><span class="keys"><kbd>B</kbd></span><span>Buy menu</span></div>
-                <div class="control"><span class="keys"><kbd>E</kbd></span><span>Use / Plant / Defuse</span></div>
+                <div class="control"><span class="keys"><kbd>E</kbd></span><span>Plant / Defuse</span></div>
                 <div class="control"><span class="keys"><kbd>Space</kbd></span><span>Jump</span></div>
                 <div class="control"><span class="keys"><kbd>Ctrl</kbd></span><span>Crouch</span></div>
                 <div class="control"><span class="keys"><kbd>Shift</kbd></span><span>Walk</span></div>

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CONFIG, DIFFICULTIES } from './config.js';
 import { WEAPONS } from './weapons.js';
 import { buildWorldWeapon } from './viewmodel.js';
+import { chooseDefuser, defuseDuration, inDefuseRange, shouldCommit } from './botObjectives.js';
 import {
   clamp,
   rand,
@@ -410,6 +411,9 @@ export class Bot {
     this.targetId = null;
     this.planting = false;
     this.defusing = false;
+    this.action = 'none';
+    this.plantProgress = 0;
+    this.defuseProgress = 0;
   }
 
   /** Called by Game when health reaches zero. */
@@ -485,12 +489,6 @@ export class Bot {
       this.targetId = null;
     }
 
-    if (this.target) {
-      // If a target is visible, plant/defuse actions pause. Shooting takes over.
-      if (this.planting) this.planting = false;
-      if (this.defusing) this.defusing = false;
-    }
-
     this._updateGoal(now);
   }
 
@@ -543,6 +541,11 @@ export class Bot {
 
     if (game.bombPlanted) {
       if (this.team === 'CT') {
+        const defuser = chooseDefuser(game);
+        if (defuser && defuser !== this) {
+          const spot = game.getDefendSpot(game.bombSite, this, 'defend');
+          return { x: spot.x, z: spot.z, kind: 'cover', site: game.bombSite };
+        }
         return { x: game.bombPos.x, z: game.bombPos.z, kind: 'defuse', site: game.bombSite };
       }
       const spot = game.getDefendSpot(game.bombSite, this, 'postplant');
@@ -681,14 +684,15 @@ export class Bot {
     const game = this.game;
     if (game.phase !== 'live') return;
     // Terrorist planting.
-    if (this.hasBomb && !game.bombPlanted) {
+    if (this.hasBomb && !game.bombPlanted && now >= this.blindUntil) {
       const site = game.world.bombsiteAt(this.pos);
-      if (site && !this.target) {
+      const duration = WEAPONS.c4?.plantTime || CONFIG.bombPlantTime;
+      if (site && shouldCommit(this, duration, this.plantProgress, game.roundRemaining)) {
         this.planting = true;
         this.defusing = false;
         this.action = 'plant';
         this.plantProgress += dt;
-        if (this.plantProgress >= (WEAPONS.c4?.plantTime || CONFIG.bombPlantTime)) {
+        if (this.plantProgress + 1e-6 >= duration) {
           this.plantProgress = 0;
           this.planting = false;
           this.action = 'none';
@@ -696,25 +700,17 @@ export class Bot {
         }
         return;
       }
-      if (!site) {
-        this.planting = false;
-        this.plantProgress = 0;
-      }
     }
 
     // Counter-Terrorist defusing.
     if (!this.hasBomb && this.team === 'CT' && game.bombPlanted) {
-      const d = Math.hypot(this.pos.x - game.bombPos.x, this.pos.z - game.bombPos.z);
-      if (d < 1.9 && !this.target) {
+      if (inDefuseRange(this, game.bombPos) && chooseDefuser(game) === this) {
         this.defusing = true;
         this.planting = false;
         this.action = 'defuse';
-        const needed = this.kit
-          ? WEAPONS.c4?.defuseKitTime || CONFIG.bombDefuseKitTime
-          : WEAPONS.c4?.defuseTime || CONFIG.bombDefuseTime;
+        const needed = defuseDuration(this);
         this.defuseProgress += dt;
-        if (game.bombTimeLeft <= 0.05) return;
-        if (this.defuseProgress >= needed) {
+        if (this.defuseProgress + 1e-6 >= needed) {
           this.defuseProgress = 0;
           this.defusing = false;
           this.action = 'none';
@@ -722,17 +718,13 @@ export class Bot {
         }
         return;
       }
-      this.defusing = false;
-      this.defuseProgress = 0;
     }
 
-    if (!this.planting && !this.defusing && this.action !== 'none') {
-      // Nothing is currently being performed.
-      if (!this.hasBomb && !(this.team === 'CT' && game.bombPlanted && this.defusing)) {
-        this.action = 'none';
-      }
-    }
-    if (!this.hasBomb) this.planting = false;
+    this.action = 'none';
+    this.planting = false;
+    this.defusing = false;
+    this.plantProgress = 0;
+    this.defuseProgress = 0;
   }
 
   _updateAim(dt, now) {
@@ -742,7 +734,7 @@ export class Bot {
     let desiredPitch = this.aimPitch;
     let turnSpeed = this.profile.turnSpeed;
 
-    if (this.target && this.target.alive && now >= this.blindUntil) {
+    if (!this.planting && !this.defusing && this.target && this.target.alive && now >= this.blindUntil) {
       const aim = game.getAimPoint(this.target, this.headAim, _v2);
       const eye = this.eyePos(_v1);
       const dx = aim.x - eye.x;
@@ -785,9 +777,7 @@ export class Bot {
     this.moveDir.set(0, 0, 0);
 
     const plantingHere = this.hasBomb && game.world.bombsiteAt(this.pos) && !game.bombPlanted;
-    const defusingHere = this.team === 'CT' && game.bombPlanted &&
-      Math.hypot(this.pos.x - game.bombPos.x, this.pos.z - game.bombPos.z) < 1.9;
-    const strafingOrCommitted = this.planting || this.defusing || plantingHere || (defusingHere && !this.target);
+    const strafingOrCommitted = this.planting || this.defusing || plantingHere;
 
     if (this.target && this.target.alive) {
       // Combat: hold position, but higher difficulties strafe to make themselves harder to hit.
@@ -905,6 +895,7 @@ export class Bot {
 
   _maybeShoot(now) {
     const game = this.game;
+    if (this.planting || this.defusing) return;
     if (game.phase !== 'live') return;
     if (!this.target || !this.target.alive) return;
     if (now < this.targetAcquiredAt) return;

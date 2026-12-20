@@ -33,6 +33,8 @@ export const MATERIAL_DEFS = {
   tunnelBrick: { tex: 'tunnelBrick', uvTile: 4.8, roughness: 0.96, metalness: 0.0 },
   tunnelStone: { tex: 'tunnelStone', uvTile: 3.2, roughness: 0.95, metalness: 0.0 },
   stoneTrim: { tex: 'stoneTrim', uvTile: 2.4, roughness: 0.94, metalness: 0.0 },
+  tileEast: { tex: 'tileEast', roughness: 0.62 },
+  tileWest: { tex: 'tileWest', roughness: 0.62 },
   roofTile: { tex: 'roofTile', uvTile: 3.0, roughness: 0.92, metalness: 0.0 },
 
   // ---- wood ----

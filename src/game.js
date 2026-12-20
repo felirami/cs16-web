@@ -1507,10 +1507,12 @@ export class Game {
       h.onGround,
       CONFIG.playerRadius,
     );
-    h.vel.y -= CONFIG.gravity * dt;
-    const newY = h.pos.y + h.vel.y * dt;
+    const deltaV = CONFIG.gravity * dt;
+    const newY = h.pos.y + (h.vel.y - deltaV * 0.5) * dt;
+    h.vel.y -= deltaV;
     if (newY <= support + 0.0001 && h.vel.y <= 0) {
-      if (!h.onGround && h.vel.y < -3) this._onHumanLand();
+      const impactSpeedSq = h.vel.y ** 2 - 2 * CONFIG.gravity * (support - newY);
+      if (!h.onGround && impactSpeedSq > 3 ** 2) this._onHumanLand();
       h.pos.y = support;
       h.vel.y = 0;
       h.onGround = true;

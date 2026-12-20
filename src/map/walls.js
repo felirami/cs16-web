@@ -194,7 +194,20 @@ export function buildBoundaryWalls(b, layout, keepouts = [], pilasterSkips = [])
 
     // ---- cornice + parapet cap ----
     if (!isTunnel) {
-      distBox(b, 'stoneTrim', ch, a, bEnd, h - 0.5, h, -0.1, 0.15);
+      const tile = zone === 'siteB' ? 'tileWest' : zone === 'siteA' || zone === 'longA' ? 'tileEast' : null;
+      if (tile) {
+        const horizontal = ori === 'h';
+        const band = new THREE.BoxGeometry(horizontal ? len : 0.25, 0.5, horizontal ? 0.25 : len);
+        const { uv, normal } = band.attributes;
+        for (let i = 0; i < uv.count; i++) {
+          if (horizontal ? normal.getZ(i) : normal.getX(i)) uv.setX(i, uv.getX(i) * Math.round(len * 2));
+        }
+        const center = chunkFacePoint(ch, (a + bEnd) / 2, 0.025);
+        band.translate(center.x, h - 0.25, center.z);
+        b.add(tile, band);
+      } else {
+        distBox(b, 'stoneTrim', ch, a, bEnd, h - 0.5, h, -0.1, 0.15);
+      }
       distBox(b, 'stoneTrim', ch, a, bEnd, h - 0.62, h - 0.5, -0.08, 0.07);
       distBox(b, 'stoneTrim', ch, a, bEnd, h, h + 0.16, -0.12, 0.2);
       // a few merlon blocks for silhouette variety on tall chunks

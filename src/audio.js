@@ -120,6 +120,7 @@ const DEFAULT_VOLUME = 0.7;
 const AMBIENT_LEVEL = 0.85;      // ambient bus gain at intensity 1
 const GUN_CUTOFF = 60;           // metres, contract: gunshots cut off around 60 m
 const FOOTSTEP_CUTOFF = 22;      // footsteps die out much closer
+const PAN_DEAD_ZONE = 0.002;
 const NOISE_SECONDS = 2.0;       // loop length of each pre-generated noise buffer
 const NOISE_XFADE_SECONDS = 0.25;
 const EPS = 0.0001;              // exponential ramps never touch zero
@@ -1259,20 +1260,20 @@ export class AudioSys {
     };
   }
 
-  _spatialFor(opts, cutoff) {
+  _spatialFor(opts, cutoff, power = 2) {
     const o = opts && typeof opts === 'object' ? opts : {};
     const isLocal = o.isLocal === true;
     const volume = clampNum(o.volume, 1, 0, 2);
     const pan = isLocal ? 0 : clampNum(o.pan, 0, -1, 1);
     const distance = isLocal ? 0 : Math.max(0, clampNum(o.distance, 0, 0, 1e6));
-    const att = computeAttenuation(distance, cutoff, 2);
+    const att = computeAttenuation(distance, cutoff, power);
     return {
       isLocal,
       volume,
       pan,
       distance,
       attenuation: att,
-      gain: att * volume,
+      gain: att * volume * (!isLocal && Math.abs(pan) <= PAN_DEAD_ZONE ? Math.SQRT1_2 : 1),
       toneHz: this._distanceTone(distance, cutoff),
     };
   }
@@ -1345,7 +1346,7 @@ export class AudioSys {
     }
 
     const pan = clampNum(opts.pan, 0, -1, 1);
-    if (Math.abs(pan) > 0.002) {
+    if (Math.abs(pan) > PAN_DEAD_ZONE) {
       const panner = this._makePanner(pan);
       if (panner) {
         tail.connect(panner);
@@ -1695,17 +1696,12 @@ export class AudioSys {
   _footstep(opts = {}) {
     if (!this._ready()) return;
     const o = opts && typeof opts === 'object' ? opts : {};
-    const isLocal = o.isLocal === true;
     const surface = normalizeSurface(o.surface);
-    const volume = clampNum(o.volume, 1, 0, 2);
-    const pan = isLocal ? 0 : clampNum(o.pan, 0, -1, 1);
-    const distance = isLocal ? 0 : Math.max(0, clampNum(o.distance, 0, 0, 1e6));
-    const att = computeAttenuation(distance, FOOTSTEP_CUTOFF, 2.2);
-    const base = isLocal ? 0.35 : 0.85;
-    const level = base * volume * att * (0.85 + Math.random() * 0.3) * (isLocal ? 1 : 0.9);
+    const { isLocal, gain, pan, toneHz } = this._spatialFor(o, FOOTSTEP_CUTOFF, 2.2);
+    const base = isLocal ? 0.35 : 0.85 * 0.9;
+    const level = base * gain * (0.85 + Math.random() * 0.3);
     if (level < 0.004) return;
     const pitch = 0.86 + Math.random() * 0.3;
-    const toneHz = this._distanceTone(distance, FOOTSTEP_CUTOFF);
     this._playVoice('sfx', level, { gain: level, pan, toneHz }, (v) => {
       this._footstepLayers(v, surface, pitch, isLocal);
     });
@@ -1760,7 +1756,12 @@ export class AudioSys {
       default:
         n({ buffer: 'white', filter: 'bandpass', freq: 820, freqEnd: 420, q: 0.7, gain: 1.65 * soft, attack: 0.004, decay: 0.075 });
         n({ buffer: 'pink', filter: 'lowpass', freq: 480, gain: 0.9, attack: 0.003, decay: 0.085 });
-        n({ buffer: 'white', filter: 'highpass', freq: 2400, gain: 0.35, attack: 0.002, decay: 0.035 });
+        if (isLocal) {
+          n({ buffer: 'white', filter: 'highpass', freq: 2400, gain: 0.35, attack: 0.002, decay: 0.035 });
+        } else {
+          n({ buffer: 'white', filter: 'bandpass', freq: 2850, freqEnd: 1250, sweep: 0.04, q: 0.8,
+            gain: 0.62, when: 0.034 / p, attack: 0.006, hold: 0.005, decay: 0.058 });
+        }
         t({ wave: 'sine', f0: 95, f1: 58, gain: 0.55, attack: 0.004, decay: 0.055, glide: 0.04 });
         break;
     }
