@@ -21,6 +21,7 @@ import { buildBoundaryWalls, buildPartitions, buildPortals, buildTunnels } from 
 import { buildFloors, buildProps } from './map/props.js';
 import { buildDecor, computeWallKeepouts, computePilasterSkips } from './map/decor.js';
 import { buildSkyline, buildInteriorRoofs } from './map/skyline.js';
+import { shadeFloors } from './map/courtyards.js';
 
 export const MAP_NAME = 'de_dust2';
 
@@ -55,6 +56,7 @@ export function buildDust2(scene) {
 
   // ---- merge into a handful of draw calls ----
   const { group, stats } = batcher.finalize();
+  shadeFloors(group, layout.colliders);
   for (const light of tunnelLights) group.add(light);
   scene.add(group);
 

@@ -1,0 +1,184 @@
+.hud .objective-stack {
+  position: absolute;
+  z-index: 7;
+  left: 50%;
+  bottom: clamp(18px, 3vh, 36px);
+  transform: translateX(-50%);
+  width: min(660px, 36vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.objective-stack > :is(.hint, .ability-prompt, .action-progress) {
+  position: static;
+  transform: none;
+  animation-name: fade-in;
+  max-width: 100%;
+  font-size: clamp(12px, 0.96vw, 16px);
+  letter-spacing: 0.045em;
+  text-wrap: balance;
+}
+
+.objective-stack .ability-prompt {
+  display: block;
+  border-color: var(--amber);
+}
+
+.objective-stack .ability-prompt::before,
+.objective-stack:has(.action-progress:not([hidden])) .ability-prompt {
+  display: none;
+}
+
+.objective-stack .action-head {
+  font-size: clamp(11px, 0.9vw, 15px);
+  letter-spacing: 0.09em;
+}
+
+.objective-stack .action-pct {
+  color: white;
+}
+
+.objective-stack .hint.is-retreat {
+  background: #481711;
+  border-color: var(--danger-hi);
+  color: #fff6eb;
+}
+
+.hud .bomb-banner {
+  top: clamp(86px, calc(60px + 2.5vw), 116px);
+  letter-spacing: 0.09em;
+}
+
+.hud .bomb-banner.is-recovery {
+  background: #211809f2;
+  border-color: var(--amber);
+  box-shadow: 0 4px 16px #0005;
+}
+
+.hud .is-recovery :is(.bomb-label, .bomb-icon) {
+  color: var(--amber-hi);
+  animation: none;
+}
+
+.hud :is(.score-phase, .score-meta, .vital-label, .weapon-slot, .ammo-unit) {
+  font-size: clamp(10px, 0.72vw, 13px);
+  letter-spacing: 0.08em;
+}
+
+.hud .vital--health .vital-num {
+  font-size: clamp(26px, 2.25vw, 44px);
+}
+
+.hud .hitmarker.is-headshot::after {
+  content: "HEADSHOT";
+  position: absolute;
+  top: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 800 clamp(10px, 0.75vw, 14px) var(--font-display);
+  letter-spacing: 0.12em;
+  color: #fff;
+  padding: 3px 6px;
+  background: #641e14eb;
+  border-bottom: 2px solid var(--danger-hi);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud .hitmarker.is-active {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+.hud .banner { width: min(56vw, 1120px); }
+
+@media (max-width: 1400px) {
+  .hud .score-long { display: none; }
+  .hud .objective-stack {
+    width: min(600px, 62vw);
+    bottom: 96px;
+  }
+}
+
+@media (max-width: 1000px), (max-height: 540px) {
+  .hud { --hud-pad: 8px; }
+  .hud .objective-stack {
+    bottom: 78px;
+    width: min(62vw, 490px);
+  }
+  .hud :is(.vitals, .ammo-panel) {
+    bottom: 8px;
+    padding: 5px 8px;
+  }
+  .hud .ammo-mag { font-size: 26px; }
+  .hud .radar-frame { width: clamp(88px, 24vh, 132px); }
+  .hud .radar-head, .hud .money-label { display: none; }
+  .hud .score-bar {
+    width: min(46vw, 410px);
+    min-width: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 5px;
+  }
+  .hud .kill-feed { width: 25vw; }
+  .hud .hud-left-rail, .hud .kill-feed { top: 8px; }
+}
+
+@media (max-width: 760px), (max-height: 460px) {
+  .hud .score-meta, .hud .score-side .score-you, .hud .vital-label,
+  .hud .ammo-unit, .hud .weapon-slot { display: none; }
+  .hud .score-bar { width: 46vw; }
+  .hud .score-center { min-width: 0; padding: 0 5px; }
+  .hud .score-timer { font-size: 24px; }
+  .hud .score-side { gap: 3px; }
+  .hud .score-pips { gap: 1px; }
+  .hud .bomb-banner { top: 62px; padding: 4px 7px; }
+  .hud .vital-bar { width: 60px; }
+  .hud .vital--armor .vital-bar { width: 45px; }
+  .hud .radar-panel { padding: 3px; }
+  .hud .money-panel { padding: 2px 5px; }
+  .hud .objective-stack { bottom: 72px; gap: 3px; }
+  .objective-stack > :is(.hint, .ability-prompt, .action-progress) {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 560px) {
+  .hud .score-bar { width: calc(100vw - 16px); }
+  .hud .hud-left-rail, .hud .kill-feed { top: 102px; }
+  .hud .kill-feed { width: 52vw; }
+  .hud .objective-stack { width: 94vw; }
+  .hud .vital-icon, .hud .armor-helmet { display: none; }
+  .hud .vital-label { display: inline; font-size: 9px; }
+  .hud .vitals { gap: 4px; }
+  .hud .ammo-panel { max-width: 38vw; }
+}
+
+@media (max-width: 1000px), (max-height: 540px) {
+  .hud .banner {
+    top: max(98px, 24vh);
+    width: 48vw;
+    padding: 6px 10px;
+  }
+  .hud .banner-kicker { display: none; }
+  .hud .banner-title { font-size: 21px; }
+  .hud .banner-subtitle { letter-spacing: 0.1em; }
+}
+
+@media (max-width: 560px) {
+  .hud .banner {
+    top: 330px;
+    width: 96vw;
+  }
+}
+
+@media (max-width: 560px) and (max-height: 809px) {
+  .hud .banner {
+    top: 110px;
+    left: calc(50% + 74px);
+    width: calc(100vw - 164px);
+  }
+}

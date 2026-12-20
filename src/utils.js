@@ -135,13 +135,11 @@ export function rayAABB(origin, dir, box, maxT = Infinity, epsilon = 1e-8) {
   let nz = 0;
   let axis = -1;
 
-  const axes = [
-    ['x', origin.x, dir.x, box.minX, box.maxX],
-    ['y', origin.y, dir.y, box.minY, box.maxY],
-    ['z', origin.z, dir.z, box.minZ, box.maxZ],
-  ];
   for (let i = 0; i < 3; i++) {
-    const [name, o, d, mn, mx] = axes[i];
+    const o = i === 0 ? origin.x : i === 1 ? origin.y : origin.z;
+    const d = i === 0 ? dir.x : i === 1 ? dir.y : dir.z;
+    const mn = i === 0 ? box.minX : i === 1 ? box.minY : box.minZ;
+    const mx = i === 0 ? box.maxX : i === 1 ? box.maxY : box.maxZ;
     if (Math.abs(d) < epsilon) {
       if (o < mn || o > mx) return null;
       continue;
@@ -159,8 +157,8 @@ export function rayAABB(origin, dir, box, maxT = Infinity, epsilon = 1e-8) {
       tmin = t1;
       axis = i;
       nx = ny = nz = 0;
-      if (name === 'x') nx = sign;
-      else if (name === 'y') ny = sign;
+      if (i === 0) nx = sign;
+      else if (i === 1) ny = sign;
       else nz = sign;
     }
     if (t2 < tmax) tmax = t2;

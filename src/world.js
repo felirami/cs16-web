@@ -469,8 +469,12 @@ export class World {
     const len = Math.hypot(dx, dy, dz);
     if (len < 1e-5) return true;
     const dir = this._d.set(dx / len, dy / len, dz / len);
-    const hit = this.castRay(a, dir, len - 0.05);
-    return !hit;
+    const limit = len - 0.05;
+    for (const box of this.bulletColliders) {
+      const hit = rayAABB(a, dir, box, limit);
+      if (hit && hit.t < limit) return false;
+    }
+    return true;
   }
 
   bombsiteAt(pos) {

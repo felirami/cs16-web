@@ -44,10 +44,10 @@ export function createEnvironment(scene, renderer) {
   scene.fog = new THREE.FogExp2(0xe0caa4, 0.0036);
 
   // ---------------------------------------------------------------- sky dome
-  const sunDir = new THREE.Vector3(52, 76, 30).normalize();
+  const sunDir = new THREE.Vector3(52, 76, 32).normalize();
   const skyUniforms = {
-    topColor: { value: new THREE.Color(0x2d6fbd) },
-    midColor: { value: new THREE.Color(0x7fb2df) },
+    topColor: { value: new THREE.Color(0x205090) },
+    midColor: { value: new THREE.Color(0x609bd2) },
     horizonColor: { value: new THREE.Color(0xf2dfbd) },
     groundColor: { value: new THREE.Color(0xc4a374) },
     sunColor: { value: new THREE.Color(0xfff3d0) },
@@ -75,21 +75,22 @@ export function createEnvironment(scene, renderer) {
       uniform vec3 sunDir;
       varying vec3 vWorldPosition;
       void main() {
-        vec3 dir = normalize(vWorldPosition);
+        vec3 dir = normalize(vWorldPosition - cameraPosition);
         float h = dir.y;
         vec3 col;
         if (h > 0.0) {
           float t = pow(clamp(h, 0.0, 1.0), 0.62);
-          col = mix(mix(horizonColor, midColor, smoothstep(0.0, 0.24, t)), topColor, smoothstep(0.2, 0.92, t));
+          col = mix(mix(horizonColor, midColor, smoothstep(0.0, 0.46, t)), topColor, smoothstep(0.38, 0.98, t));
         } else {
-          col = mix(horizonColor, groundColor, smoothstep(0.0, -0.12, h));
+          col = mix(horizonColor, groundColor, smoothstep(0.0, 0.12, -h));
         }
         // Warm sun bloom.
         float s = max(dot(dir, normalize(sunDir)), 0.0);
         col += sunColor * (pow(s, 1400.0) * 3.6 + pow(s, 90.0) * 0.28 + pow(s, 8.0) * 0.055);
         // Subtle horizon haze.
-        col = mix(col, vec3(0.93, 0.83, 0.66), smoothstep(0.10, -0.02, h) * 0.36);
+        col = mix(col, vec3(0.93, 0.83, 0.66), (1.0 - smoothstep(-0.02, 0.10, h)) * 0.36);
         gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
       }
     `,
   });

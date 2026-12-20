@@ -6,7 +6,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node src/weapons/smoke.test.mjs && node src/map/_verify.mjs",
+    "test": "node src/weapons/smoke.test.mjs && node src/map/_verify.mjs && node scripts/bot-objectives.mjs && node scripts/landing-check.mjs && node scripts/movement-check.mjs",
     "test:e2e": "node scripts/e2e-smoke.mjs",
     "screenshots": "node scripts/screenshots.mjs"
   },
